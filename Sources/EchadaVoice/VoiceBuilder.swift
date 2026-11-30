@@ -17,12 +17,7 @@ public enum VoiceModelSize: String, CaseIterable, Codable, Sendable {
   /// The size a `.vox` is played with when nothing asks for another one.
   public static let `default`: VoiceModelSize = .large
 
-  var repo: Qwen3TTSModelRepo {
-    switch self {
-    case .large: .base1_7B
-    case .small: .base0_6B
-    }
-  }
+  var repo: Qwen3TTSModelRepo { engineModel.repo }
 }
 
 /// What a long-running ``VoiceBuilder`` call is doing, for a progress UI.
@@ -117,17 +112,47 @@ public enum VoiceBuilderError: LocalizedError, Sendable {
 /// (EC-P9), and checks for task cancellation between steps. Models come from
 /// the shared SwiftAcervo directory (`group.intrusive-memory.models`), so the
 /// host needs that App Group entitlement (EC-P10).
+///
+/// A builder made with `allowsDownload: false` never downloads a model or
+/// touches the network: a call that needs a model that isn't on disk throws
+/// SwiftVoxAlta's `VoxAltaError.modelNotAvailable`, naming the model, before
+/// any SwiftAcervo call. Check first with ``missingModels(for:in:)``.
 public struct VoiceBuilder: Sendable {
 
   public let castDirectory: URL
   public let charactersDir: String
+  /// Whether a call may download a model it needs. `false` for a sandboxed
+  /// app that must only use models already in the shared directory.
+  public let allowsDownload: Bool
+
+  /// Makes the model manager each call loads its models with.
+  private let makeModelManager: @Sendable () -> VoxAltaModelManager
 
   /// - Parameters:
   ///   - castDirectory: The directory holding CAST.md; every path is relative to it.
   ///   - charactersDir: PROJECT.md `personaje.charactersDir`.
-  public init(castDirectory: URL, charactersDir: String = VoiceLocation.defaultCharactersDir) {
+  ///   - allowsDownload: Pass `false` so no call downloads a model. Defaults
+  ///     to `true`, which downloads a missing model on first use.
+  public init(
+    castDirectory: URL, charactersDir: String = VoiceLocation.defaultCharactersDir,
+    allowsDownload: Bool = true
+  ) {
+    self.init(
+      castDirectory: castDirectory, charactersDir: charactersDir, allowsDownload: allowsDownload,
+      makeModelManager: { VoxAltaModelManager(allowsDownload: allowsDownload) })
+  }
+
+  /// Test seam: injects the model manager (for example one on an empty
+  /// models directory).
+  package init(
+    castDirectory: URL, charactersDir: String = VoiceLocation.defaultCharactersDir,
+    allowsDownload: Bool,
+    makeModelManager: @escaping @Sendable () -> VoxAltaModelManager
+  ) {
     self.castDirectory = castDirectory
     self.charactersDir = charactersDir
+    self.allowsDownload = allowsDownload
+    self.makeModelManager = makeModelManager
   }
 
   /// Where `member`'s `.vox` goes (EC-23).
@@ -172,7 +197,7 @@ public struct VoiceBuilder: Sendable {
       language: language, character: member.character, variant: nil)
     let ttsLanguage = try TTSLanguage(languageCode: language)
 
-    let manager = VoxAltaModelManager()
+    let manager = makeModelManager()
     do {
       let model = try await manager.loadModel(.voiceDesign1_7B)
       guard let qwen = model as? Qwen3TTSModel else { throw VoiceDesignerError.modelCastFailed }
@@ -223,7 +248,7 @@ public struct VoiceBuilder: Sendable {
         notes: "Voice generated from text prompt by EchadaVoice (echada \(SwiftEchada.version)).")
     }
 
-    let manager = VoxAltaModelManager()
+    let manager = makeModelManager()
     do {
       for size in models {
         try Task.checkCancellation()
@@ -290,7 +315,7 @@ public struct VoiceBuilder: Sendable {
 
     let wav: Data
     let spoken: String
-    if variant == "neutral", text == nil {
+    if !Self.sampleSynthesizes(variant: variant, text: text) {
       guard
         let embedded = vox.sampleAudioData(
           for: model.rawValue, language: voxLanguageTag(for: language))
@@ -310,7 +335,7 @@ public struct VoiceBuilder: Sendable {
         throw VoiceBuilderError.modelMissing(character: member.character, model: model.rawValue)
       }
       spoken = text ?? sampleLine ?? Self.defaultSampleLine
-      let manager = VoxAltaModelManager()
+      let manager = makeModelManager()
       try Task.checkCancellation()
       wav = try await VoiceLockManager.generateAudio(
         text: spoken,
