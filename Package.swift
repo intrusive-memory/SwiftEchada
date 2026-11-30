@@ -34,8 +34,9 @@ let package = Package(
     // 0.2.0: role, manifest, canonicalName (EC-23, EC-24).
     .package(
       url: "https://github.com/intrusive-memory/SwiftReparto.git", .upToNextMajor(from: "0.2.1")),
+    // 0.16.0: VoxAltaModelManager(allowsDownload:) and isModelOnDisk(_:in:).
     .package(
-      url: "https://github.com/intrusive-memory/SwiftVoxAlta.git", .upToNextMajor(from: "0.15.0")),
+      url: "https://github.com/intrusive-memory/SwiftVoxAlta.git", .upToNextMajor(from: "0.16.0")),
     // 7.1.0: VoiceAsset, VoiceDesignRequest, VoiceCandidate (`echada voices design`, EL-4).
     .package(
       url: "https://github.com/intrusive-memory/SwiftHablare.git", .upToNextMajor(from: "7.1.0")),
@@ -52,13 +53,14 @@ let package = Package(
     .package(url: "https://github.com/apple/swift-argument-parser", .upToNextMajor(from: "1.7.1")),
     // Reads PROJECT.md's `personaje:` block, which SwiftProyecto doesn't model.
     .package(url: "https://github.com/jpsim/Yams.git", .upToNextMajor(from: "6.2.2")),
-    .package(url: "https://github.com/ml-explore/mlx-swift", .upToNextMajor(from: "0.31.3")),
-    .package(url: "https://github.com/ml-explore/mlx-swift-lm", .upToNextMajor(from: "3.31.3")),
-    // Aligned with SwiftVoxAlta 0.14.1, which depends on mlx-audio-swift
-    // `0.10.0..<1.0.0` (the swift-tokenizers migration). Keep these in lockstep:
-    // bump both together when SwiftVoxAlta adopts a newer mlx-audio-swift line.
+    // mlx-audio-swift 0.10.1 requires mlx-swift 0.33.0 and mlx-swift-lm 3.33.0.
+    .package(url: "https://github.com/ml-explore/mlx-swift", .upToNextMajor(from: "0.33.0")),
+    .package(url: "https://github.com/ml-explore/mlx-swift-lm", .upToNextMajor(from: "3.33.0")),
+    // Aligned with SwiftVoxAlta 0.16.0, which depends on mlx-audio-swift
+    // 0.10.1 (the first release that builds against mlx-swift-lm 3.33.0). Keep
+    // these in lockstep: bump both together when SwiftVoxAlta moves on.
     .package(
-      url: "https://github.com/intrusive-memory/mlx-audio-swift.git", .upToNextMajor(from: "0.10.0")
+      url: "https://github.com/intrusive-memory/mlx-audio-swift.git", .upToNextMajor(from: "0.10.1")
     ),
     .package(
       url: "https://github.com/intrusive-memory/vox-format.git", .upToNextMajor(from: "0.4.1")),
@@ -166,6 +168,9 @@ let package = Package(
       dependencies: [
         "EchadaVoice",
         .product(name: "SwiftReparto", package: "SwiftReparto"),
+        // For the no-download tests, which build a model manager on an empty
+        // models directory. Still no ArgumentParser in the closure.
+        .product(name: "SwiftVoxAlta", package: "SwiftVoxAlta"),
         .product(name: "VoxFormat", package: "vox-format"),
       ],
       swiftSettings: [
