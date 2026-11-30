@@ -38,7 +38,7 @@ public enum VoiceBuildProgress: Equatable, Sendable {
 }
 
 /// One candidate voice: audio an app can play before choosing (EC-P7).
-public struct VoiceAudition: Sendable {
+public struct VoiceAudition: Codable, Equatable, Sendable {
   /// The voice prompt it was designed from (accent included).
   public let voicePrompt: String
   /// The sentence it speaks.
@@ -47,6 +47,15 @@ public struct VoiceAudition: Sendable {
   public let language: String
   /// WAV audio (24 kHz, 16-bit PCM, mono).
   public let wav: Data
+
+  /// Rebuilds an audition an app saved earlier (for example after a
+  /// relaunch), so it can be passed to ``VoiceBuilder/lock(_:for:models:progress:)``.
+  public init(voicePrompt: String, sampleText: String, language: String, wav: Data) {
+    self.voicePrompt = voicePrompt
+    self.sampleText = sampleText
+    self.language = language
+    self.wav = wav
+  }
 }
 
 /// The outcome of writing a `.vox`.

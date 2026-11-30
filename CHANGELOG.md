@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `VoiceAudition` is now `Codable` and `Equatable`, and has a public memberwise
+  initializer `init(voicePrompt:sampleText:language:wav:)`. An app can save the
+  audition it picked and rebuild it after a relaunch to pass to `VoiceBuilder.lock`.
+
 ### Fixed
 
 - `echada sample` (`neutral`) now reports the text the embedded sample actually speaks
