@@ -60,7 +60,8 @@ struct VoxSampleTextTests {
       ] as [String: Any])
     VoxSampleText.record("New line.", forSample: new, in: vox)
 
-    let texts = (vox.manifest.extensions?["echada"]?.value as? [String: Any])?["sample_text"]
+    let texts =
+      (vox.manifest.extensions?["echada"]?.value as? [String: Any])?["sample_text"]
       as? [String: Any]
     #expect(texts?.count == 1)
     #expect(VoxSampleText.text(forSample: new, in: vox) == "New line.")

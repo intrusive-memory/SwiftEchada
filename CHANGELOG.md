@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-11-29
+
 ### Added
 
 - `VoiceAudition` is now `Codable` and `Equatable`, and has a public memberwise
@@ -32,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Floors: SwiftVoxAlta 0.16.0 (was 0.15.0), mlx-audio-swift 0.10.1 (was 0.10.0),
   mlx-swift 0.33.0 (was 0.31.3) and mlx-swift-lm 3.33.0 (was 3.31.3), the versions
-  mlx-audio-swift 0.10.1 requires.
+  mlx-audio-swift 0.10.1 requires. SwiftProyecto 5.5.2 (was 5.4.1) and SwiftReparto 0.4.0
+  (was 0.2.1), the versions that already resolved.
 
 ### Fixed
 

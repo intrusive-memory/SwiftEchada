@@ -103,10 +103,11 @@ struct EchadaVoiceTests {
       voicePrompt: "p", sampleText: "t", language: "en", wav: Data([1, 2, 3]))
     // Compile-level only: referencing `lock` with the value's type proves the
     // signature accepts it, without loading a model.
-    let lock: (VoiceBuilder) -> (
-      VoiceAudition, CastMember, [VoiceModelSize],
-      @escaping @Sendable (VoiceBuildProgress) -> Void
-    ) async throws -> VoiceBuildResult = VoiceBuilder.lock
+    let lock:
+      (VoiceBuilder) -> (
+        VoiceAudition, CastMember, [VoiceModelSize],
+        @escaping @Sendable (VoiceBuildProgress) -> Void
+      ) async throws -> VoiceBuildResult = VoiceBuilder.lock
     _ = lock
     #expect(type(of: audition) == VoiceAudition.self)
   }
