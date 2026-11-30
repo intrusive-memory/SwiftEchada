@@ -1,15 +1,15 @@
-# Graph Report - .  (2026-11-05)
+# Graph Report - .  (2026-11-29)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 1363 nodes · 2637 edges · 73 communities (57 shown, 16 thin omitted)
-- Extraction: 92% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 194 edges (avg confidence: 0.8)
+- 1454 nodes · 2846 edges · 75 communities (61 shown, 14 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 216 edges (avg confidence: 0.79)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `56b389f4`
+- Built from commit: `a77b7d76`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -79,161 +79,163 @@
 - [[_COMMUNITY_Community 62|Community 62]]
 - [[_COMMUNITY_Community 63|Community 63]]
 - [[_COMMUNITY_Community 64|Community 64]]
+- [[_COMMUNITY_Community 65|Community 65]]
 - [[_COMMUNITY_Community 66|Community 66]]
 - [[_COMMUNITY_Community 67|Community 67]]
 - [[_COMMUNITY_Community 68|Community 68]]
-- [[_COMMUNITY_Community 69|Community 69]]
+- [[_COMMUNITY_Community 70|Community 70]]
 - [[_COMMUNITY_Community 71|Community 71]]
 - [[_COMMUNITY_Community 72|Community 72]]
+- [[_COMMUNITY_Community 74|Community 74]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `FakeElevenLabsBackend` - 34 edges
-2. `CastVoiceGenerator struct` - 29 edges
-3. `VoiceBuilder` - 22 edges
-4. `PerLanguagePromptTests` - 21 edges
-5. `VoxFile` - 21 edges
-6. `VoicesDesignError` - 20 edges
-7. `VoicesDesignTests` - 20 edges
-8. `CharacterProfile` - 19 edges
-9. `ProjectMigration` - 18 edges
-10. `VoicesDesignRunner` - 18 edges
+2. `CastVoiceGenerator struct` - 33 edges
+3. `VoiceBuilder` - 24 edges
+4. `ProjectMigration` - 23 edges
+5. `PerLanguagePromptTests` - 21 edges
+6. `VoxFile` - 21 edges
+7. `EchadaVoice Library` - 21 edges
+8. `VoicesDesignError` - 20 edges
+9. `VoicesDesignTests` - 20 edges
+10. `CharacterProfile` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Dependencies Doc` --semantically_similar_to--> `API Reference`  [AMBIGUOUS] [semantically similar]
+  Docs/dependencies.md → Docs/api.md
 - `Docs/vox-pipeline.md` --semantically_similar_to--> `Curated audition sentences replace Foundation Model (reliability/reproducibility/portability)`  [INFERRED] [semantically similar]
   Docs/vox-pipeline.md → CHANGELOG.md
-- `API Reference` --references--> `SwiftLlavero (--llm, echada auth)`  [AMBIGUOUS]
-  Docs/api.md → AGENTS.md
+- `QwenVoiceDesigner (renamed from VoiceDesigner)` --conceptually_related_to--> `Two-phase voice generation pipeline`  [INFERRED]
+  CHANGELOG.md → AGENTS.md
 - `Claude-specific rules` --semantically_similar_to--> `Critical Rules (All Agents)`  [INFERRED] [semantically similar]
   CLAUDE.md → AGENTS.md
 - `Gemini-specific rules` --semantically_similar_to--> `Claude-specific rules`  [INFERRED] [semantically similar]
   GEMINI.md → CLAUDE.md
-- `API Reference` --references--> `SwiftLlavero (--llm, echada auth)`  [AMBIGUOUS]
-  Docs/api.md → AGENTS.md
 
 ## Import Cycles
 - None detected.
 
-## Communities (73 total, 16 thin omitted)
+## Communities (75 total, 14 thin omitted)
 
 ### Community 0 - "Cast Voice Generation"
+Cohesion: 0.06
+Nodes (50): CaseIterable, Codable, VoiceAudition, VoiceBuilder, VoiceBuilderError, encodingFailed, modelMissing, noVoicePrompt (+42 more)
+
+### Community 1 - "CLI Command Layer"
 Cohesion: 0.05
 Nodes (26): FilePattern, ProjectFrontMatter, CastBodyPreservationTests, CastCommandBootstrapTests, CastFileTests, CastPipelineTests, LegacyProjectFixture, SwiftReparto.CastMember (+18 more)
 
-### Community 1 - "CLI Command Layer"
-Cohesion: 0.06
-Nodes (24): CharacterProfile, Codable, TestVoiceCommand, QwenVoiceDesigner, VoiceDesigner, Qwen3TTSModelRepo, String, Bool (+16 more)
-
 ### Community 2 - "Character Types & Voice Design"
-Cohesion: 0.05
-Nodes (27): AsyncParsableCommand, EchadaCLIEntry, CastCommand, EchadaCLI, GenerateCommand, GenerateVoxCommand, MigrateCommand, MigrateVoicesCommand (+19 more)
+Cohesion: 0.06
+Nodes (23): CharacterProfile, TestVoiceCommand, QwenVoiceDesigner, VoiceDesigner, Qwen3TTSModelRepo, String, Bool, CharacterProfile (+15 more)
 
 ### Community 3 - "Project Documentation"
-Cohesion: 0.08
-Nodes (42): Outcome, ProjectMigration, ProjectMigrationError, charactersMissingAfterTransfer, Blocker, MigrationError, blocked, checksumMismatch (+34 more)
+Cohesion: 0.05
+Nodes (30): CustomStringConvertible, FoundationModelRetry, ReferenceAudioError, conversionFailed, sayFailed, ReferenceAudioGenerator, VoiceDesignerError, modelCastFailed (+22 more)
 
 ### Community 4 - "Character Info & Fixtures"
-Cohesion: 0.08
-Nodes (39): CodingKey, CodingKeys, character, designModel, generatedVoiceId, previewFile, promptSent, sampleText (+31 more)
+Cohesion: 0.11
+Nodes (19): ElevenLabsBackend, FakeDesigner, FakeElevenLabsBackend, VoicesDesignTests, Bool, CastMember, Data, Int (+11 more)
 
 ### Community 5 - "Screenplay Characters"
-Cohesion: 0.11
-Nodes (18): ElevenLabsBackend, FakeDesigner, FakeElevenLabsBackend, VoicesDesignTests, Bool, CastMember, Data, Int (+10 more)
+Cohesion: 0.09
+Nodes (39): PROJECT.md Project Config, SwiftProyecto dependency, CharacterInfo struct, CharacterMerger struct, LegacyProjectCastReader, ProjectMigration, ProjectMigrationError, CastCommand (echada cast) (+31 more)
 
 ### Community 6 - "Vox File Integration Tests"
-Cohesion: 0.09
-Nodes (33): CaseIterable, VoiceAudition, VoiceBuilder, VoiceBuilderError, encodingFailed, modelMissing, noVoicePrompt, noVox (+25 more)
+Cohesion: 0.08
+Nodes (38): CodingKey, CodingKeys, character, designModel, generatedVoiceId, previewFile, promptSent, sampleText (+30 more)
 
 ### Community 7 - "Dependencies & Distribution"
+Cohesion: 0.09
+Nodes (26): Double, decideVoxGeneration(), VoxGenerationDecision, generate, skipExistingHasVariant, skipExistingUnreadable, CastVoiceGeneratorDecisionTests, syntheticClonePrompt() (+18 more)
+
+### Community 8 - "Vox Generation Decisions"
 Cohesion: 0.06
 Nodes (18): CharacterDialogueEvidence, GeneratePromptCommand, VoicePromptSynthesizer, VoicePromptSynthesizerError, appleIntelligenceUnavailable, generationFailed, modelUnavailable, Gender (+10 more)
 
-### Community 8 - "Vox Generation Decisions"
-Cohesion: 0.08
-Nodes (38): CastMarkdownParser, CastMember (SwiftReparto), CharacterInfo struct, CharacterMerger struct, ProjectMigration, CastCommand (echada cast), CastRosterVerifier, GenerateCastCommand (+30 more)
-
 ### Community 9 - "Accent Option Tests"
-Cohesion: 0.07
-Nodes (24): CustomStringConvertible, FoundationModelRetry, ReferenceAudioError, conversionFailed, sayFailed, ReferenceAudioGenerator, VoiceDesignerError, modelCastFailed (+16 more)
+Cohesion: 0.10
+Nodes (34): Blocker, MigrationError, blocked, checksumMismatch, injected, pointerDoesNotResolve, Move, Plan (+26 more)
 
 ### Community 10 - "Foundation Model Sentence"
+Cohesion: 0.12
+Nodes (31): CastVoiceGenerator struct, ReferenceAudioGenerator enum, VoiceDesigner enum, Architecture Doc, echada executable (@main shim), EchadaCLICore, Two-phase vox pipeline (Phase A VoiceDesign / Phase B Base lock), Two-phase vox pipeline avoids GPU OOM (+23 more)
+
+### Community 11 - "Reference Audio Generation"
+Cohesion: 0.08
+Nodes (32): CharacterProfile, Critical Rules (All Agents), Makefile build/test, Makefile build/test rule, Targeted imports (module/type name collision), CharacterEvidence struct, CharacterProfile struct, Docs/api.md (+24 more)
+
+### Community 12 - "Cover Artwork"
 Cohesion: 0.11
 Nodes (26): ElevenLabsSampleBackend, ElevenLabsSampleResult, ElevenLabsSampleRunner, ElevenLabsVoice, LiveElevenLabsSampleBackend, SampleElevenLabsError, emptyVoiceId, noDesignPreview (+18 more)
 
-### Community 11 - "Reference Audio Generation"
-Cohesion: 0.09
-Nodes (26): Queryable graphify codemap, Makefile build/test, API Reference, Docs/api.md, SwiftEchada library, Architecture Doc, Docs/architecture.md, Two-phase vox pipeline avoids GPU OOM (+18 more)
-
-### Community 12 - "Cover Artwork"
-Cohesion: 0.18
-Nodes (21): CastVoiceGenerator struct, EchadaCLICore, ReferenceAudioGenerator enum, VoiceDesigner enum, Two-phase vox pipeline (Phase A VoiceDesign / Phase B Base lock), make integration-test, mlx-audio-swift, Qwen3TTSModel (+13 more)
-
 ### Community 13 - "Cast Command Tests"
+Cohesion: 0.09
+Nodes (26): Outcome, ProjectMigration, ProjectMigrationError, charactersMissingAfterTransfer, VoicesAssignError, castNotFound, emptyVoiceId, unknownCharacter (+18 more)
+
+### Community 14 - "App Icon Artwork"
 Cohesion: 0.16
 Nodes (11): ElevenLabsSampleRunner, FakeSampleBackend, SampleElevenLabsTests, Bool, Data, Double, Int, SpeechRequest (+3 more)
 
-### Community 14 - "App Icon Artwork"
-Cohesion: 0.10
-Nodes (25): CharacterProfile, Critical Rules (All Agents), echada CLI executable, Makefile build/test rule, SwiftEchada (library + CLI), Targeted imports (module/type name collision), CharacterEvidence struct, CharacterProfile struct (+17 more)
-
 ### Community 15 - "Accent Tower Mission"
-Cohesion: 0.09
-Nodes (28): castableLanguages pure function, composeVoicePrompt free function, Accent Tower eval matrix, Non-English .vox neutralize gotcha, Operation Accent Tower mission, Piece 1 --accent directive, Piece 2 per-language prompt selection, Accent Tower supervisor state (+20 more)
+Cohesion: 0.08
+Nodes (31): Character record (characters/<NAME>.dossier/voice/), echada migrate voices, VoiceLocation, CastDocument, CastMarkdownParser, PersonajeSettings (charactersDir), VoiceMigration, CharacterInfo / CharacterMerger (removed) (+23 more)
 
 ### Community 16 - "Per-Language Voice Casting"
-Cohesion: 0.18
-Nodes (19): Double, syntheticClonePrompt(), syntheticWAV(), ensureParent(), makeVoxFile(), syntheticClonePrompt(), syntheticWAV(), tempVoxURL() (+11 more)
+Cohesion: 0.12
+Nodes (22): CastVoiceGenerator, CastMarkdownGenerator, AuditionSentence, One writer for CAST.md (D8), Single writer for CAST.md decision, One writer for CAST.md (prevents #44/#55 data loss), TestVoiceCommand, VoiceCommand (echada voice) (+14 more)
 
 ### Community 17 - "CLI Core Extraction"
-Cohesion: 0.10
-Nodes (37): echada cast, CAST.md Cast Roster, CastDocument, CastMember, Character record (characters/<NAME>.dossier/voice/), EchadaCLICore / echada CLI, EchadaVoice Library, ElevenLabs provider (+29 more)
+Cohesion: 0.18
+Nodes (19): CandidateResult, CastVoiceGenerator, CastVoiceGeneratorError, existingVoxUnreadable, unsupportedTTSModel, GenerateResult, logLanguageAudit(), Qwen3TTSModel (+11 more)
 
 ### Community 18 - "Vox System Integrations"
-Cohesion: 0.12
-Nodes (24): VoiceLocation, PersonajeSettings (charactersDir), VoiceMigration, Yams, echada migrate voices, cast-voices skill, REQUIREMENTS.md (2.1.0 Voices into Character Record), .dossier character bundle (dossier-format) (+16 more)
-
-### Community 19 - "Local Settings"
-Cohesion: 0.19
-Nodes (9): SyntheticVox, VoiceMigrationTests, VoiceSampleTests, CastMember, Data, Int, String, URL (+1 more)
-
-### Community 20 - "Outline Fixture"
 Cohesion: 0.17
 Nodes (12): Decodable, Envelope, PersonajeSettings, Job, SampleCommand, SampleSpec, String, URL (+4 more)
 
-### Community 21 - "Package Manifest"
-Cohesion: 0.14
-Nodes (4): castableLanguages(), localizedVoicePrompt(), PerLanguagePromptTests, String
+### Community 19 - "Local Settings"
+Cohesion: 0.21
+Nodes (15): CastMember (SwiftReparto), VoiceAudition, VoiceBuilder, VoiceBuildProgress, VoiceBuildResult, VoiceEngineModel, VoiceLocation, VoiceLocationError (+7 more)
 
-### Community 22 - "CharacterProfile Type"
-Cohesion: 0.13
-Nodes (21): CastDocument, CastMarkdownGenerator, DependencyVersions.swift (generated), One writer for CAST.md (D8), Single writer for CAST.md decision, One writer for CAST.md (prevents #44/#55 data loss), Issues #44/#55 PROJECT.md write-back corruption, Legacy cast: block (NARRATOR, ESPECTRO FAMILIAR, THE PRACTITIONER) (+13 more)
-
-### Community 23 - "BPE Tokenization Note"
+### Community 20 - "Outline Fixture"
 Cohesion: 0.16
 Nodes (14): CastDivergence, CastRosterVerifier, Kind, danglingVoicePath, fieldMismatch, membership, DependencyVersions, Direct (+6 more)
 
-### Community 24 - "Community 24"
-Cohesion: 0.22
-Nodes (16): CandidateResult, CastVoiceGenerator, CastVoiceGeneratorError, existingVoxUnreadable, unsupportedTTSModel, GenerateResult, logLanguageAudit(), Bool (+8 more)
+### Community 21 - "Package Manifest"
+Cohesion: 0.15
+Nodes (4): castableLanguages(), localizedVoicePrompt(), PerLanguagePromptTests, String
 
-### Community 25 - "Community 25"
-Cohesion: 0.14
-Nodes (10): APIKeyStoring, ElevenLabsBackend, LiveElevenLabsBackend, VoiceSlots, Data, ElevenLabsPlugin, Int, String (+2 more)
+### Community 22 - "CharacterProfile Type"
+Cohesion: 0.26
+Nodes (13): ensureParent(), makeVoxFile(), syntheticClonePrompt(), syntheticWAV(), tempVoxURL(), VoxFileIntegrationTests, VoxPaths, Data (+5 more)
 
-### Community 26 - "Community 26"
+### Community 23 - "BPE Tokenization Note"
 Cohesion: 0.11
 Nodes (3): ParsableCommand, CLIWiringTests, String
 
-### Community 27 - "Community 27"
+### Community 24 - "Community 24"
 Cohesion: 0.19
 Nodes (19): AGENTS.md — Project Documentation, API Reference, Architecture (referenced), Build, Test, and Release, CHANGELOG, CLAUDE.md — Claude Rules, Completed Work — SwiftEchada, Dependencies (+11 more)
 
-### Community 28 - "Community 28"
+### Community 25 - "Community 25"
+Cohesion: 0.21
+Nodes (7): CastCommand, ProjectAnalysis, Bool, Int, ModelReference, String, URL
+
+### Community 26 - "Community 26"
 Cohesion: 0.20
 Nodes (6): Substring, GenerateVoxWriteBackTests, CastMember, String, URL, Void
 
-### Community 29 - "Community 29"
+### Community 27 - "Community 27"
+Cohesion: 0.11
+Nodes (33): echada auth, echada cast, CAST.md Cast Roster, EchadaCLICore / echada CLI, ElevenLabs provider, echada generate prompt, echada generate vox, personaje cast-discover (SwiftPersonaje) (+25 more)
+
+### Community 28 - "Community 28"
 Cohesion: 0.16
-Nodes (18): CastVoiceGenerator, AuditionSentence, TestVoiceCommand, VoiceCommand (echada voice), Build, Test, and Release Doc, AuditionSentence, Curated audition sentences replace Foundation Model (reliability/reproducibility/portability), Build-time dependency version table (echada --version) (+10 more)
+Nodes (10): APIKeyStoring, ElevenLabsBackend, LiveElevenLabsBackend, VoiceSlots, Data, ElevenLabsPlugin, Int, String (+2 more)
+
+### Community 29 - "Community 29"
+Cohesion: 0.12
+Nodes (9): AsyncParsableCommand, EchadaCLIEntry, EchadaCLI, GenerateCommand, MigrateCommand, MigrateVoicesCommand, String, Bool (+1 more)
 
 ### Community 30 - "Community 30"
 Cohesion: 0.13
@@ -248,24 +250,24 @@ Cohesion: 0.15
 Nodes (3): AuditionSentenceTests, String, TTSLanguage
 
 ### Community 33 - "Community 33"
-Cohesion: 0.26
-Nodes (13): echada auth, SwiftLlavero (--llm, echada auth), DialogueExtractor, FoundationModelRetry, GeneratePromptCommand, VoicePromptSynthesizer, FoundationModelRetry, Release 2.1.0 (+5 more)
+Cohesion: 0.15
+Nodes (16): Non-English .vox neutralize gotcha, SampleSentenceGenerator struct, Cast pipeline data flow, VoiceLockManager.createLock, .vox bundle structure (zip archive), VoxExporter (addClonePrompt/addSampleAudio), VoxFile mutable container, .vox Automator Quick Action (+8 more)
 
 ### Community 34 - "Community 34"
-Cohesion: 0.17
-Nodes (13): VoicesAssignError, castNotFound, emptyVoiceId, unknownCharacter, unsupportedProvider, voiceNotFound, VoicesAssignRunner, Bool (+5 more)
+Cohesion: 0.13
+Nodes (22): CastDocument, CastMember, echada CLI executable, EchadaVoice Library, Queryable graphify codemap, SwiftEchada (library + CLI), SwiftEchada Library, SwiftReparto (CAST.md owner, leaf package) (+14 more)
 
 ### Community 35 - "Community 35"
-Cohesion: 0.33
-Nodes (7): decideVoxGeneration(), CastVoiceGeneratorDecisionTests, tempVoxURL(), writeVoxOnDisk(), String, URL, VoxFile
-
-### Community 36 - "Community 36"
 Cohesion: 0.29
 Nodes (7): FakeElevenLabsBackend, VoicesAssignTests, Bool, CastMember, String, URL, VoicesAssignRunner
 
-### Community 37 - "Community 37"
+### Community 36 - "Community 36"
 Cohesion: 0.34
 Nodes (4): ProjectMigrationTests, String, SwiftReparto, URL
+
+### Community 37 - "Community 37"
+Cohesion: 0.12
+Nodes (22): PROJECT.md / CAST.md Ownership Split, EchadaCLICore, SwiftEchada library, DependencyVersions.swift (generated), ProjectCastWriteBack (removed in 2.0.0), Ownership split: PROJECT.md (Proyecto) vs CAST.md (Reparto), Legacy cast: block (NARRATOR, ESPECTRO FAMILIAR, THE PRACTITIONER), episodes_index appSection (+14 more)
 
 ### Community 38 - "Community 38"
 Cohesion: 0.20
@@ -276,64 +278,80 @@ Cohesion: 0.32
 Nodes (6): CharacterDialogueEvidence, Cue, DialogueExtractor, Bool, Int, String
 
 ### Community 40 - "Community 40"
+Cohesion: 0.23
+Nodes (3): voxLanguageTag(), NonEnglishPassthroughTests, String
+
+### Community 41 - "Community 41"
+Cohesion: 0.24
+Nodes (12): castableLanguages pure function, composeVoicePrompt free function, Accent Tower eval matrix, Operation Accent Tower mission, Piece 1 --accent directive, Piece 2 per-language prompt selection, Accent Tower supervisor state, Accent Tower test cleanup report (+4 more)
+
+### Community 42 - "Community 42"
+Cohesion: 0.24
+Nodes (6): GenerateVoxCommand, Bool, CastMember, Int, ProjectFrontMatter, String
+
+### Community 43 - "Community 43"
 Cohesion: 0.30
 Nodes (6): SourceMaterialLocator, Set, Bool, ProjectFrontMatter, String, URL
 
-### Community 41 - "Community 41"
+### Community 44 - "Community 44"
 Cohesion: 0.36
 Nodes (3): MigrationSeedingTests, String, URL
 
-### Community 42 - "Community 42"
+### Community 45 - "Community 45"
+Cohesion: 0.24
+Nodes (5): VoicesAssignCommand, VoicesCommand, VoicesDesignCommand, Bool, String
+
+### Community 46 - "Community 46"
 Cohesion: 0.31
 Nodes (5): Range, CastMigrationLosslessnessTests, Int, String, URL
 
-### Community 45 - "Community 45"
+### Community 48 - "Community 48"
 Cohesion: 0.31
 Nodes (3): GeneratePromptCommandTests, SwiftReparto, URL
 
-### Community 47 - "Community 47"
-Cohesion: 0.44
-Nodes (5): AuditionSentence, AuditionSentenceError, unsupportedLanguage, Int, String
+### Community 49 - "Community 49"
+Cohesion: 0.33
+Nodes (3): VoxSampleTextTests, Data, VoxFile
 
-### Community 48 - "Community 48"
+### Community 50 - "Community 50"
 Cohesion: 0.36
 Nodes (8): main(), next_major(), next_minor(), parse_declared(), parse_resolved(), Map lowercased package identity -> resolved version (or short revision)., Extract (repo_name, requirement_description) for each direct dependency.      On, swift_string()
 
-### Community 50 - "Community 50"
+### Community 52 - "Community 52"
 Cohesion: 0.29
 Nodes (5): LanguageModelResolver, Llavero, Bool, LanguageModel, ModelReference
 
-### Community 52 - "Community 52"
-Cohesion: 0.33
-Nodes (4): VoiceCommand, Bool, Qwen3TTSModelRepo, String
-
 ### Community 54 - "Community 54"
+Cohesion: 0.50
+Nodes (4): VoxSampleText, Data, String, VoxFile
+
+### Community 56 - "Community 56"
+Cohesion: 0.19
+Nodes (13): Build, Test, and Release Doc, Build-time dependency version table (echada --version), EC-30 Tests, CI slowness on xcode-27 (17m32s), generateVoxProducesMultiModelVox test, makeIsolatedProject duplicated helper, Test Analysis Report 2026-10-22, SwiftAcervo model cache (R-CI-2) (+5 more)
+
+### Community 58 - "Community 58"
 Cohesion: 0.40
 Nodes (3): CastFile, String, URL
 
-### Community 55 - "Community 55"
+### Community 59 - "Community 59"
 Cohesion: 0.33
 Nodes (4): LegacyProjectCastReader, CastMember, String, URL
 
-### Community 56 - "Community 56"
+### Community 60 - "Community 60"
+Cohesion: 0.33
+Nodes (4): VoiceCommand, Bool, Qwen3TTSModelRepo, String
+
+### Community 61 - "Community 61"
 Cohesion: 0.60
 Nodes (3): fetch(), prime_one(), acervo-ci-prime.sh script
 
-### Community 58 - "Community 58"
+### Community 63 - "Community 63"
 Cohesion: 0.50
 Nodes (4): Phase B: Voice Locking, VoiceLockManager, .vox Bundle, VoxExporter
 
-### Community 59 - "Community 59"
-Cohesion: 0.50
-Nodes (4): VoxGenerationDecision, generate, skipExistingHasVariant, skipExistingUnreadable
-
-### Community 60 - "Community 60"
+### Community 64 - "Community 64"
 Cohesion: 0.67
 Nodes (3): CastCommand, VoiceCommand, Test Analysis Report
-
-### Community 72 - "Community 72"
-Cohesion: 0.28
-Nodes (9): VoiceBuilder, SampleCommand, echada sample, EC-28 echada sample playable m4a, Part B: Linkable Voice Builder EC-P5..EC-P10, Phase B: Voice Locking (Base model), VoiceLockManager, VoxExporter (+1 more)
 
 ## Ambiguous Edges - Review These
 - `CHANGELOG` → `SwiftEchada README`  [AMBIGUOUS]
@@ -350,15 +368,13 @@ Nodes (9): VoiceBuilder, SampleCommand, echada sample, EC-28 echada sample playa
   Docs/gotchas.md · relation: conceptually_related_to
 - `Release Binary workflow` → `Homebrew distribution`  [AMBIGUOUS]
   Docs/build-and-test.md · relation: conceptually_related_to
-- `Dependencies Doc` → `API Reference`  [AMBIGUOUS]
-  Docs/dependencies.md · relation: semantically_similar_to
-- `SwiftLlavero (--llm, echada auth)` → `API Reference`  [AMBIGUOUS]
-  Docs/api.md · relation: references
+- `generate-dependency-versions.py` → `Rule: always use Makefile, never swift build/test`  [AMBIGUOUS]
+  CHANGELOG.md · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **184 isolated node(s):** `generate-coverage-badge.sh script`, `setup-mlx.sh script`, `URL`, `Data`, `String` (+179 more)
+- **198 isolated node(s):** `generate-coverage-badge.sh script`, `setup-mlx.sh script`, `URL`, `Data`, `String` (+193 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **14 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
