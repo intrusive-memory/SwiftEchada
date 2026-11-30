@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `VoiceAudition` is now `Codable` and `Equatable`, and has a public memberwise
+  initializer `init(voicePrompt:sampleText:language:wav:)`. An app can save the
+  audition it picked and rebuild it after a relaunch to pass to `VoiceBuilder.lock`.
 - `VoiceBuilder(castDirectory:charactersDir:allowsDownload:)`: with `allowsDownload: false`,
   no `EchadaVoice` call downloads a model or touches the network, for a sandboxed app. A
   call whose model isn't on disk throws `VoxAltaError.modelNotAvailable` naming the model;

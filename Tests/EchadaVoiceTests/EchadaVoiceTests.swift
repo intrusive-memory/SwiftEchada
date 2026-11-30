@@ -71,6 +71,45 @@ struct EchadaVoiceTests {
     #expect(result.updating(member).voices["voxalta"] == [result.location.relativePath])
     #expect(steps.values.contains(.locking(.small)))
   }
+
+  @Test("VoiceAudition's public init sets every field")
+  func auditionInitSetsFields() {
+    let wav = Data([0x52, 0x49, 0x46, 0x46, 0x00, 0xFF])
+    let audition = VoiceAudition(
+      voicePrompt: "A calm narrator", sampleText: "Hello there.", language: "en", wav: wav)
+    #expect(audition.voicePrompt == "A calm narrator")
+    #expect(audition.sampleText == "Hello there.")
+    #expect(audition.language == "en")
+    #expect(audition.wav == wav)
+  }
+
+  @Test("VoiceAudition survives a JSON round trip, WAV bytes included")
+  func auditionJSONRoundTrip() throws {
+    let wav = Data((0...255).map { UInt8($0) })
+    let audition = VoiceAudition(
+      voicePrompt: "A gravelly sea captain", sampleText: "Arr.", language: "es", wav: wav)
+    let data = try JSONEncoder().encode(audition)
+    let decoded = try JSONDecoder().decode(VoiceAudition.self, from: data)
+    #expect(decoded == audition)
+    #expect(decoded.voicePrompt == audition.voicePrompt)
+    #expect(decoded.sampleText == audition.sampleText)
+    #expect(decoded.language == audition.language)
+    #expect(decoded.wav == wav)
+  }
+
+  @Test("A rebuilt VoiceAudition is accepted by VoiceBuilder.lock")
+  func rebuiltAuditionFitsLock() {
+    let audition = VoiceAudition(
+      voicePrompt: "p", sampleText: "t", language: "en", wav: Data([1, 2, 3]))
+    // Compile-level only: referencing `lock` with the value's type proves the
+    // signature accepts it, without loading a model.
+    let lock: (VoiceBuilder) -> (
+      VoiceAudition, CastMember, [VoiceModelSize],
+      @escaping @Sendable (VoiceBuildProgress) -> Void
+    ) async throws -> VoiceBuildResult = VoiceBuilder.lock
+    _ = lock
+    #expect(type(of: audition) == VoiceAudition.self)
+  }
 }
 
 /// Collects progress events from a `@Sendable` callback.

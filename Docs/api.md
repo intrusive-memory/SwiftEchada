@@ -160,6 +160,7 @@ extension VoiceModelSize { public var engineModel: VoiceEngineModel }
 
 - `VoiceModelSize`: `.large` (`"1.7b"`, the default) and `.small` (`"0.6b"`).
 - `VoiceBuildProgress`: `.designing(index:count:)`, `.locking(size)`, `.writing(relativePath:)`, `.renderingSample(variant:model:)`.
+- `VoiceAudition` (Codable, Equatable, Sendable): `voicePrompt`, `sampleText`, `language`, `wav`; `init(voicePrompt:sampleText:language:wav:)` rebuilds a saved one for `lock`.
 - `VoiceBuildResult`: `location`, `models`, `sampleText`, and `updating(_ member:)` to set `voices.voxalta`.
 - `VoiceSample` (Codable): `variant`, `model`, `language`, `sampleText`, `relativePath`.
 - Every call loads the models it needs and unloads them before returning,
