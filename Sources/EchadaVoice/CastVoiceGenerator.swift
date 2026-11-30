@@ -268,6 +268,10 @@ package struct CastVoiceGenerator {
   /// Where progress lines go. The CLI prints them; an app can collect them.
   private let log: @Sendable (String) -> Void
 
+  /// Whether a missing model may be downloaded. `false` throws
+  /// `VoxAltaError.modelNotAvailable` instead, before any network request.
+  private let allowsDownload: Bool
+
   package init(
     castDirectory: URL, charactersDir: String = VoiceLocation.defaultCharactersDir,
     forceRegenerate: Bool = false, verbose: Bool = false,
@@ -275,9 +279,11 @@ package struct CastVoiceGenerator {
     languages: [String] = [],
     accent: String? = nil,
     auditionVariant: Int? = nil,
+    allowsDownload: Bool = true,
     log: @escaping @Sendable (String) -> Void = { print($0) }
   ) {
     self.log = log
+    self.allowsDownload = allowsDownload
     self.castDirectory = castDirectory
     self.charactersDir = charactersDir
     self.forceRegenerate = forceRegenerate
@@ -309,7 +315,7 @@ package struct CastVoiceGenerator {
   ///
   /// Members without a `voicePrompt` (or with an empty one) are silently skipped.
   package func generate(cast: [CastMember]) async throws -> GenerateResult {
-    let modelManager = VoxAltaModelManager()
+    let modelManager = VoxAltaModelManager(allowsDownload: allowsDownload)
     var updatedCast = cast
     var generatedCount = 0
     var skippedCount = 0
@@ -539,6 +545,7 @@ package struct CastVoiceGenerator {
           to: vox, data: voiceLock.clonePromptData, modelRepo: modelRepo, language: languageTag)
         try VoxExporter.addSampleAudio(
           to: vox, data: candidate.candidateWAV, modelRepo: modelRepo, language: languageTag)
+        VoxSampleText.record(candidate.sampleSentence, forSample: candidate.candidateWAV, in: vox)
         try FileManager.default.createDirectory(
           at: candidate.voxURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try vox.write(to: candidate.voxURL)

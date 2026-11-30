@@ -17,12 +17,7 @@ public enum VoiceModelSize: String, CaseIterable, Codable, Sendable {
   /// The size a `.vox` is played with when nothing asks for another one.
   public static let `default`: VoiceModelSize = .large
 
-  var repo: Qwen3TTSModelRepo {
-    switch self {
-    case .large: .base1_7B
-    case .small: .base0_6B
-    }
-  }
+  var repo: Qwen3TTSModelRepo { engineModel.repo }
 }
 
 /// What a long-running ``VoiceBuilder`` call is doing, for a progress UI.
@@ -38,7 +33,7 @@ public enum VoiceBuildProgress: Equatable, Sendable {
 }
 
 /// One candidate voice: audio an app can play before choosing (EC-P7).
-public struct VoiceAudition: Sendable {
+public struct VoiceAudition: Codable, Equatable, Sendable {
   /// The voice prompt it was designed from (accent included).
   public let voicePrompt: String
   /// The sentence it speaks.
@@ -47,6 +42,15 @@ public struct VoiceAudition: Sendable {
   public let language: String
   /// WAV audio (24 kHz, 16-bit PCM, mono).
   public let wav: Data
+
+  /// Rebuilds an audition an app saved earlier (for example after a
+  /// relaunch), so it can be passed to ``VoiceBuilder/lock(_:for:models:progress:)``.
+  public init(voicePrompt: String, sampleText: String, language: String, wav: Data) {
+    self.voicePrompt = voicePrompt
+    self.sampleText = sampleText
+    self.language = language
+    self.wav = wav
+  }
 }
 
 /// The outcome of writing a `.vox`.
@@ -72,7 +76,8 @@ public struct VoiceSample: Codable, Equatable, Sendable {
   public let variant: String
   public let model: VoiceModelSize
   public let language: String
-  /// The words spoken, for the manifest's `sampleText`.
+  /// The words spoken, for the manifest's `sampleText`. Empty for a `neutral`
+  /// sample whose `.vox` was made before #70 was fixed and never recorded its text.
   public let sampleText: String
   /// Relative to the CAST.md directory: `<character dir>/voice/sample-<variant>[-<model>].m4a`.
   public let relativePath: String
@@ -107,17 +112,47 @@ public enum VoiceBuilderError: LocalizedError, Sendable {
 /// (EC-P9), and checks for task cancellation between steps. Models come from
 /// the shared SwiftAcervo directory (`group.intrusive-memory.models`), so the
 /// host needs that App Group entitlement (EC-P10).
+///
+/// A builder made with `allowsDownload: false` never downloads a model or
+/// touches the network: a call that needs a model that isn't on disk throws
+/// SwiftVoxAlta's `VoxAltaError.modelNotAvailable`, naming the model, before
+/// any SwiftAcervo call. Check first with ``missingModels(for:in:)``.
 public struct VoiceBuilder: Sendable {
 
   public let castDirectory: URL
   public let charactersDir: String
+  /// Whether a call may download a model it needs. `false` for a sandboxed
+  /// app that must only use models already in the shared directory.
+  public let allowsDownload: Bool
+
+  /// Makes the model manager each call loads its models with.
+  private let makeModelManager: @Sendable () -> VoxAltaModelManager
 
   /// - Parameters:
   ///   - castDirectory: The directory holding CAST.md; every path is relative to it.
   ///   - charactersDir: PROJECT.md `personaje.charactersDir`.
-  public init(castDirectory: URL, charactersDir: String = VoiceLocation.defaultCharactersDir) {
+  ///   - allowsDownload: Pass `false` so no call downloads a model. Defaults
+  ///     to `true`, which downloads a missing model on first use.
+  public init(
+    castDirectory: URL, charactersDir: String = VoiceLocation.defaultCharactersDir,
+    allowsDownload: Bool = true
+  ) {
+    self.init(
+      castDirectory: castDirectory, charactersDir: charactersDir, allowsDownload: allowsDownload,
+      makeModelManager: { VoxAltaModelManager(allowsDownload: allowsDownload) })
+  }
+
+  /// Test seam: injects the model manager (for example one on an empty
+  /// models directory).
+  package init(
+    castDirectory: URL, charactersDir: String = VoiceLocation.defaultCharactersDir,
+    allowsDownload: Bool,
+    makeModelManager: @escaping @Sendable () -> VoxAltaModelManager
+  ) {
     self.castDirectory = castDirectory
     self.charactersDir = charactersDir
+    self.allowsDownload = allowsDownload
+    self.makeModelManager = makeModelManager
   }
 
   /// Where `member`'s `.vox` goes (EC-23).
@@ -162,7 +197,7 @@ public struct VoiceBuilder: Sendable {
       language: language, character: member.character, variant: nil)
     let ttsLanguage = try TTSLanguage(languageCode: language)
 
-    let manager = VoxAltaModelManager()
+    let manager = makeModelManager()
     do {
       let model = try await manager.loadModel(.voiceDesign1_7B)
       guard let qwen = model as? Qwen3TTSModel else { throw VoiceDesignerError.modelCastFailed }
@@ -213,7 +248,7 @@ public struct VoiceBuilder: Sendable {
         notes: "Voice generated from text prompt by EchadaVoice (echada \(SwiftEchada.version)).")
     }
 
-    let manager = VoxAltaModelManager()
+    let manager = makeModelManager()
     do {
       for size in models {
         try Task.checkCancellation()
@@ -226,6 +261,7 @@ public struct VoiceBuilder: Sendable {
           to: vox, data: voiceLock.clonePromptData, modelRepo: size.repo, language: languageTag)
         try VoxExporter.addSampleAudio(
           to: vox, data: audition.wav, modelRepo: size.repo, language: languageTag)
+        VoxSampleText.record(audition.sampleText, forSample: audition.wav, in: vox)
         await manager.unloadModel()
       }
     } catch {
@@ -279,7 +315,7 @@ public struct VoiceBuilder: Sendable {
 
     let wav: Data
     let spoken: String
-    if variant == "neutral", text == nil {
+    if !Self.sampleSynthesizes(variant: variant, text: text) {
       guard
         let embedded = vox.sampleAudioData(
           for: model.rawValue, language: voxLanguageTag(for: language))
@@ -287,8 +323,10 @@ public struct VoiceBuilder: Sendable {
         throw VoiceBuilderError.modelMissing(character: member.character, model: model.rawValue)
       }
       wav = embedded
-      spoken = try AuditionSentence.auditionSentence(
-        language: language, character: member.character, variant: nil)
+      // The text recorded when the sample was embedded (#70). Never recompute
+      // it from today's audition pool: `--audition-variant`, echada < 2.0.0
+      // and pool edits all make that guess wrong. Unknown means empty.
+      spoken = VoxSampleText.text(forSample: embedded, in: vox) ?? ""
     } else {
       guard
         let clone = vox.clonePromptData(
@@ -297,7 +335,7 @@ public struct VoiceBuilder: Sendable {
         throw VoiceBuilderError.modelMissing(character: member.character, model: model.rawValue)
       }
       spoken = text ?? sampleLine ?? Self.defaultSampleLine
-      let manager = VoxAltaModelManager()
+      let manager = makeModelManager()
       try Task.checkCancellation()
       wav = try await VoiceLockManager.generateAudio(
         text: spoken,

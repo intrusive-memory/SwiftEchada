@@ -86,7 +86,9 @@ ArgumentParser and no PROJECT.md reader in its dependency closure. It writes
 
 ```swift
 public struct VoiceBuilder: Sendable {
-    public init(castDirectory: URL, charactersDir: String = "characters")
+    public init(castDirectory: URL, charactersDir: String = "characters",
+                allowsDownload: Bool = true)
+    public let allowsDownload: Bool
 
     public func location(for member: CastMember) throws -> VoiceLocation
 
@@ -111,11 +113,54 @@ public struct VoiceBuilder: Sendable {
 
     public static func modelSizes(inVoxAt url: URL) throws -> [VoiceModelSize]
     public static func sampleFileName(variant: String, model: VoiceModelSize) -> String
+
+    // Which models a call loads, and whether they're on disk (no network, no trap).
+    public static func requiredModels(for operation: VoiceOperation) -> [VoiceEngineModel]
+    public static func isModelOnDisk(_ model: VoiceEngineModel, in modelsDirectory: URL) -> Bool
+    public static func missingModels(for operation: VoiceOperation, in modelsDirectory: URL)
+        -> [VoiceEngineModel]
 }
+
+public enum VoiceEngineModel: String, CaseIterable, Codable, Sendable {
+    case voiceDesign1_7B   // "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16"
+    case base1_7B          // "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16"
+    case base0_6B          // "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16"
+    public var repoID: String
+    public var displayName: String
+}
+
+public enum VoiceOperation: Hashable, Sendable {
+    case audition
+    case lock(models: [VoiceModelSize])
+    case buildVoice(models: [VoiceModelSize])
+    case renderSample(variant: String, text: String?, model: VoiceModelSize)
+}
+
+extension VoiceModelSize { public var engineModel: VoiceEngineModel }
 ```
+
+- `allowsDownload: false` is for a sandboxed app that must never download a
+  model: a call whose model isn't on disk throws SwiftVoxAlta's
+  `VoxAltaError.modelNotAvailable("<displayName> ('<repo>') isn't downloaded, …")`
+  before any SwiftAcervo call, and a model that is on disk loads with no network
+  request. The default (`true`) downloads a missing model on first use; the
+  `echada` CLI keeps it.
+- Models each call loads (`requiredModels(for:)`):
+
+  | Call | Models |
+  |------|--------|
+  | `audition` | VoiceDesign 1.7B |
+  | `lock(models:)` | the Base model of each size: `.large` → Base 1.7B, `.small` → Base 0.6B |
+  | `buildVoice(models:)` | VoiceDesign 1.7B, then the Base model of each size |
+  | `renderSample` `neutral` with no `text` | none (copies the sample in the `.vox`) |
+  | `renderSample` any other variant, or with `text` | the Base model of `model` |
+
+  Check them with `missingModels(for:in:)` against the models directory the
+  app resolved (`Acervo.resolvedSharedModelsDirectory`) before offering the call.
 
 - `VoiceModelSize`: `.large` (`"1.7b"`, the default) and `.small` (`"0.6b"`).
 - `VoiceBuildProgress`: `.designing(index:count:)`, `.locking(size)`, `.writing(relativePath:)`, `.renderingSample(variant:model:)`.
+- `VoiceAudition` (Codable, Equatable, Sendable): `voicePrompt`, `sampleText`, `language`, `wav`; `init(voicePrompt:sampleText:language:wav:)` rebuilds a saved one for `lock`.
 - `VoiceBuildResult`: `location`, `models`, `sampleText`, and `updating(_ member:)` to set `voices.voxalta`.
 - `VoiceSample` (Codable): `variant`, `model`, `language`, `sampleText`, `relativePath`.
 - Every call loads the models it needs and unloads them before returning,
@@ -453,7 +498,7 @@ Fallback using macOS `say` + `afconvert`. Same 24kHz/16-bit/mono spec.
 | SwiftProyecto | 4.8.1+ | CLI | `ProjectMarkdownParser`, `ProjectFrontMatter`, `ProjectService` (project-level fields only) |
 | SwiftVoxAlta | 0.14.1+ | CLI | `VoxAltaModelManager`, `VoiceLockManager`, `VoxExporter`, `Qwen3TTSModelRepo` |
 | swift-argument-parser | 1.7.1+ | CLI | `AsyncParsableCommand`, `CommandConfiguration` |
-| mlx-swift | 0.31.3+ | CLI | `MLXArray`, `Stream`, `Memory` |
-| mlx-swift-lm | 3.31.3+ | CLI | `GenerateParameters` |
-| mlx-audio-swift | 0.10.0+ | CLI | `Qwen3TTSModel`, `AudioConversion` |
+| mlx-swift | 0.33.0+ | CLI | `MLXArray`, `Stream`, `Memory` |
+| mlx-swift-lm | 3.33.0+ | CLI | `GenerateParameters` |
+| mlx-audio-swift | 0.10.1+ | CLI | `Qwen3TTSModel`, `AudioConversion` |
 | vox-format | 0.4.1+ | CLI | `VoxFile`, `VoxManifest`, `VoxManifest.Provenance` |

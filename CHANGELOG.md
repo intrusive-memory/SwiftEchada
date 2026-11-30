@@ -9,6 +9,46 @@ All notable changes to SwiftEchada will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [3.3.0] - 2026-11-29
+
+### Added
+
+- `VoiceAudition` is now `Codable` and `Equatable`, and has a public memberwise
+  initializer `init(voicePrompt:sampleText:language:wav:)`. An app can save the
+  audition it picked and rebuild it after a relaunch to pass to `VoiceBuilder.lock`.
+- `VoiceBuilder(castDirectory:charactersDir:allowsDownload:)`: with `allowsDownload: false`,
+  no `EchadaVoice` call downloads a model or touches the network, for a sandboxed app. A
+  call whose model isn't on disk throws `VoxAltaError.modelNotAvailable` naming the model;
+  a model that is on disk loads offline. The default (`true`) keeps today's behaviour, and
+  the `echada` CLI keeps downloading.
+- `VoiceBuilder.requiredModels(for:)`, `isModelOnDisk(_:in:)` and `missingModels(for:in:)`,
+  with `VoiceEngineModel` and `VoiceOperation`, so an app can check which Qwen3-TTS models a
+  call needs, and whether they're downloaded, without importing SwiftVoxAlta. `audition`
+  loads VoiceDesign 1.7B; `lock` loads the Base model of each size; `buildVoice` loads
+  both; `renderSample` loads the Base model of its size, or none for a `neutral` sample
+  with no text.
+
+### Changed
+
+- Floors: SwiftVoxAlta 0.16.0 (was 0.15.0), mlx-audio-swift 0.10.1 (was 0.10.0),
+  mlx-swift 0.33.0 (was 0.31.3) and mlx-swift-lm 3.33.0 (was 3.31.3), the versions
+  mlx-audio-swift 0.10.1 requires. SwiftProyecto 5.5.2 (was 5.4.1) and SwiftReparto 0.4.0
+  (was 0.2.1), the versions that already resolved.
+
+### Fixed
+
+- `echada sample` (`neutral`) now reports the text the embedded sample actually speaks
+  ([#70](https://github.com/intrusive-memory/SwiftEchada/issues/70)). It used to recompute
+  `sampleText` from the current audition pool, so the text was wrong for voices made with
+  `--audition-variant`, by echada < 2.0.0, or before any pool edit. echada now records the
+  text when it embeds a sample (`echada cast`, `generate vox`, `voice`, and
+  `EchadaVoice`'s `VoiceBuilder`), under `extensions.echada.sample_text` in the `.vox`
+  manifest, keyed by the SHA-256 of the sample audio. A `.vox` made before this fix has no
+  recorded text: `sampleText` is empty (and the plain output says so) rather than a guess.
+  Regenerate the voice, or pass `--text`, to get text that matches the audio.
+
 ## [3.2.0] - 2026-11-05
 
 ### Added
