@@ -11,6 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `VoiceBuilder(castDirectory:charactersDir:allowsDownload:)`: with `allowsDownload: false`,
+  no `EchadaVoice` call downloads a model or touches the network, for a sandboxed app. A
+  call whose model isn't on disk throws `VoxAltaError.modelNotAvailable` naming the model;
+  a model that is on disk loads offline. The default (`true`) keeps today's behaviour, and
+  the `echada` CLI keeps downloading.
+- `VoiceBuilder.requiredModels(for:)`, `isModelOnDisk(_:in:)` and `missingModels(for:in:)`,
+  with `VoiceEngineModel` and `VoiceOperation`, so an app can check which Qwen3-TTS models a
+  call needs, and whether they're downloaded, without importing SwiftVoxAlta. `audition`
+  loads VoiceDesign 1.7B; `lock` loads the Base model of each size; `buildVoice` loads
+  both; `renderSample` loads the Base model of its size, or none for a `neutral` sample
+  with no text.
+
+### Changed
+
+- Floors: SwiftVoxAlta 0.16.0 (was 0.15.0), mlx-audio-swift 0.10.1 (was 0.10.0),
+  mlx-swift 0.33.0 (was 0.31.3) and mlx-swift-lm 3.33.0 (was 3.31.3), the versions
+  mlx-audio-swift 0.10.1 requires.
+
 ### Fixed
 
 - `echada sample` (`neutral`) now reports the text the embedded sample actually speaks
