@@ -1,8 +1,9 @@
-@testable import EchadaVoice
 import Foundation
 import SwiftReparto
-@testable import SwiftVoxAlta
 import Testing
+
+@testable import EchadaVoice
+@testable import SwiftVoxAlta
 
 /// A builder that must never download (a sandboxed app). Every test runs on an
 /// empty temporary models directory: no network, no weights, nothing loaded.
