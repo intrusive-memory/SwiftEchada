@@ -105,7 +105,7 @@ struct EchadaVoiceTests {
     // signature accepts it, without loading a model.
     let lock:
       (VoiceBuilder) -> (
-        VoiceAudition, CastMember, [VoiceModelSize],
+        VoiceAudition, CastMember, String?, [VoiceModelSize],
         @escaping @Sendable (VoiceBuildProgress) -> Void
       ) async throws -> VoiceBuildResult = VoiceBuilder.lock
     _ = lock

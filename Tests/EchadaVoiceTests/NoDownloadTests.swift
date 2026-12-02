@@ -124,4 +124,66 @@ struct NoDownloadTests {
         for: .renderSample(variant: "neutral", text: nil, model: .large), in: models
       ).isEmpty)
   }
+
+  @Test("lock with a bad voxPath fails before any model loads and writes nothing")
+  func lockRejectsBadVoxPathFirst() async throws {
+    let models = try Self.emptyModelsDirectory()
+    let cast = try Self.emptyModelsDirectory()
+    defer {
+      try? FileManager.default.removeItem(at: models)
+      try? FileManager.default.removeItem(at: cast)
+    }
+    let builder = Self.offlineBuilder(castDirectory: cast, modelsDirectory: models)
+    let member = CastMember(character: "SHANE", language: "en", voicePrompt: "A calm narrator.")
+    let audition = VoiceAudition(
+      voicePrompt: "A calm narrator.", sampleText: "Hello there.", language: "en", wav: Data())
+
+    // The models directory is empty, so a path check that ran after loading
+    // would surface VoxAltaError instead.
+    await #expect(
+      throws: VoiceLocationError.outsideCastDirectory(character: "SHANE", path: "../SHANE.vox")
+    ) {
+      _ = try await builder.lock(audition, for: member, voxPath: "../SHANE.vox", models: [.small])
+    }
+  }
+
+  @Test("lock with a voxPath and no Base model writes neither the new nor the EC-23 .vox")
+  func lockWithVoxPathRefusesMissingModel() async throws {
+    let models = try Self.emptyModelsDirectory()
+    let cast = try Self.emptyModelsDirectory()
+    defer {
+      try? FileManager.default.removeItem(at: models)
+      try? FileManager.default.removeItem(at: cast)
+    }
+    let builder = Self.offlineBuilder(castDirectory: cast, modelsDirectory: models)
+    let member = CastMember(character: "SHANE", language: "en", voicePrompt: "A calm narrator.")
+    let audition = VoiceAudition(
+      voicePrompt: "A calm narrator.", sampleText: "Hello there.", language: "en", wav: Data())
+
+    await #expect(throws: VoxAltaError.self) {
+      _ = try await builder.lock(
+        audition, for: member, voxPath: "voices/SHANE-new.vox", models: [.small])
+    }
+    #expect(
+      !FileManager.default.fileExists(atPath: cast.appending(path: "voices/SHANE-new.vox").path))
+    #expect(!FileManager.default.fileExists(atPath: try builder.location(for: member).url.path))
+  }
+
+  @Test("renderSample reads the .vox at voxPath, not the EC-23 location")
+  func renderSampleUsesVoxPath() async throws {
+    let cast = try Self.emptyModelsDirectory()
+    defer { try? FileManager.default.removeItem(at: cast) }
+    let builder = VoiceBuilder(castDirectory: cast, allowsDownload: false)
+    let member = CastMember(character: "SHANE", language: "en", voicePrompt: "A calm narrator.")
+
+    let error = await #expect(throws: VoiceBuilderError.self) {
+      _ = try await builder.renderSample(for: member, voxPath: "voices/SHANE-new.vox")
+    }
+    guard case .noVox(let character, let path) = try #require(error) else {
+      Issue.record("expected noVox, got \(String(describing: error))")
+      return
+    }
+    #expect(character == "SHANE")
+    #expect(path == "voices/SHANE-new.vox")
+  }
 }
