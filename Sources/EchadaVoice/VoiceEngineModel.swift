@@ -45,11 +45,11 @@ extension VoiceModelSize {
 public enum VoiceOperation: Hashable, Sendable {
   /// ``VoiceBuilder/audition(for:language:accent:count:progress:)``.
   case audition
-  /// ``VoiceBuilder/lock(_:for:models:progress:)`` with these sizes.
+  /// ``VoiceBuilder/lock(_:for:voxPath:models:progress:)`` with these sizes.
   case lock(models: [VoiceModelSize])
   /// ``VoiceBuilder/buildVoice(for:language:accent:models:progress:)`` with these sizes.
   case buildVoice(models: [VoiceModelSize])
-  /// ``VoiceBuilder/renderSample(for:variant:text:model:language:sampleLine:instruct:progress:)``
+  /// ``VoiceBuilder/renderSample(for:voxPath:variant:text:model:language:sampleLine:instruct:progress:)``
   /// with these arguments.
   case renderSample(variant: String, text: String?, model: VoiceModelSize)
 }
@@ -92,7 +92,7 @@ extension VoiceBuilder {
   }
 
   /// Whether a sample is spoken by a model (`true`) or copied from the
-  /// `.vox` (`false`). ``renderSample(for:variant:text:model:language:sampleLine:instruct:progress:)``
+  /// `.vox` (`false`). ``renderSample(for:voxPath:variant:text:model:language:sampleLine:instruct:progress:)``
   /// branches on this too, so the two can't disagree.
   static func sampleSynthesizes(variant: String, text: String?) -> Bool {
     !(variant == "neutral" && text == nil)

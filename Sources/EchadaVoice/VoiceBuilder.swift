@@ -44,7 +44,7 @@ public struct VoiceAudition: Codable, Equatable, Sendable {
   public let wav: Data
 
   /// Rebuilds an audition an app saved earlier (for example after a
-  /// relaunch), so it can be passed to ``VoiceBuilder/lock(_:for:models:progress:)``.
+  /// relaunch), so it can be passed to ``VoiceBuilder/lock(_:for:voxPath:models:progress:)``.
   public init(voicePrompt: String, sampleText: String, language: String, wav: Data) {
     self.voicePrompt = voicePrompt
     self.sampleText = sampleText
@@ -161,6 +161,14 @@ public struct VoiceBuilder: Sendable {
       for: member, castDirectory: castDirectory, charactersDir: charactersDir)
   }
 
+  /// `voxPath` when given (`VoiceLocation.resolve(requested:for:castDirectory:)`),
+  /// otherwise the EC-23 location.
+  public func location(for member: CastMember, voxPath: String?) throws -> VoiceLocation {
+    guard let voxPath else { return try location(for: member) }
+    return try VoiceLocation.resolve(
+      requested: voxPath, for: member, castDirectory: castDirectory)
+  }
+
   // MARK: - Build (EC-P6)
 
   /// Designs a voice from the member's `voicePrompt` and writes one `.vox`
@@ -228,13 +236,20 @@ public struct VoiceBuilder: Sendable {
 
   /// Locks `audition` with each Base model size and writes the `.vox`. An
   /// existing `.vox` at the location gains the new embeddings; its others stay.
+  ///
+  /// - Parameter voxPath: Where to write the `.vox`, relative to the CAST.md
+  ///   directory, instead of the EC-23 location. Pass a new path to lock a
+  ///   replacement voice without overwriting the production one. Must end in
+  ///   `.vox` and stay inside the CAST.md directory; checked before any model
+  ///   loads. `nil` (the default) uses `location(for:)`.
   public func lock(
     _ audition: VoiceAudition,
     for member: CastMember,
+    voxPath: String? = nil,
     models: [VoiceModelSize] = VoiceModelSize.allCases,
     progress: @escaping @Sendable (VoiceBuildProgress) -> Void = { _ in }
   ) async throws -> VoiceBuildResult {
-    let location = try location(for: member)
+    let location = try location(for: member, voxPath: voxPath)
     let ttsLanguage = try TTSLanguage(languageCode: audition.language)
     let languageTag = voxLanguageTag(for: audition.language)
 
@@ -287,12 +302,17 @@ public struct VoiceBuilder: Sendable {
 
   /// Writes `voice/sample-<variant>[-<model>].m4a` beside the member's `.vox`.
   ///
+  /// `voxPath` reads the `.vox` at that path (as given to `lock`) instead of
+  /// the EC-23 location, and writes the sample beside it, so a replacement
+  /// voice can be heard before CAST.md points at it.
+  ///
   /// `neutral` with no `text` exports the sample already embedded in the
   /// `.vox` (no synthesis). Any other variant, or explicit `text`, is spoken
   /// by the character's locked voice with `instruct` (default: the variant
   /// name) as the delivery instruction.
   public func renderSample(
     for member: CastMember,
+    voxPath: String? = nil,
     variant: String = "neutral",
     text: String? = nil,
     model: VoiceModelSize = .default,
@@ -301,7 +321,7 @@ public struct VoiceBuilder: Sendable {
     instruct: String? = nil,
     progress: @escaping @Sendable (VoiceBuildProgress) -> Void = { _ in }
   ) async throws -> VoiceSample {
-    let location = try location(for: member)
+    let location = try location(for: member, voxPath: voxPath)
     guard FileManager.default.fileExists(atPath: location.url.path) else {
       throw VoiceBuilderError.noVox(character: member.character, path: location.relativePath)
     }
