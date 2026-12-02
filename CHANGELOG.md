@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-01
+
 ### Added
 
 - `VoiceBuilder.lock(_:for:voxPath:models:progress:)`: `voxPath` writes the `.vox` to a
