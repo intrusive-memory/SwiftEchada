@@ -11,6 +11,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-01
+
+### Added
+
+- `VoiceBuilder.lock(_:for:voxPath:models:progress:)`: `voxPath` writes the `.vox` to a
+  path the caller chooses (relative to the CAST.md directory) instead of the EC-23
+  location. An app can lock a replacement voice beside the production one rather than
+  overwriting it, since a member with a `manifest:` always resolves to
+  `voice/<NAME>.vox`. The path must end in `.vox`, stay inside the CAST.md directory and
+  not clash by case with an existing folder; it's checked before any model loads.
+- `VoiceBuilder.renderSample(for:voxPath:...)` reads the `.vox` at `voxPath` and writes
+  the sample beside it, so the replacement can be heard before CAST.md points at it.
+- `VoiceLocation.resolve(requested:for:castDirectory:fileManager:)`,
+  `VoiceBuilder.location(for:voxPath:)`, `VoiceLocation.Rule.requested` and
+  `VoiceLocationError.invalidRequestedPath`.
+
+### Changed
+
+- `VoiceLocation.Rule` and `VoiceLocationError` each gained a case. Code that switches
+  over either exhaustively needs a new branch (nothing in SwiftEchada or Personaje does).
+
 ## [3.3.0] - 2026-11-29
 
 ### Added

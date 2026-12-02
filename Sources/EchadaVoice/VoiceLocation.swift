@@ -15,6 +15,8 @@ public enum VoiceLocationError: LocalizedError, Equatable, Sendable {
   /// A folder whose name differs only by case already exists where the
   /// character's folder would go.
   case caseCollision(character: String, existing: String, wanted: String)
+  /// A caller-chosen path is empty or doesn't end in `.vox`.
+  case invalidRequestedPath(character: String, path: String)
 
   public var errorDescription: String? {
     switch self {
@@ -30,6 +32,9 @@ public enum VoiceLocationError: LocalizedError, Equatable, Sendable {
     case .caseCollision(let character, let existing, let wanted):
       return
         "The voice for '\(character)' needs '\(wanted)', but '\(existing)' already exists and differs only by case. Rename one of them."
+    case .invalidRequestedPath(let character, let path):
+      return
+        "The voice for '\(character)' can't be written to '\(path)': give a path ending in .vox."
     }
   }
 }
@@ -45,6 +50,9 @@ public struct VoiceLocation: Equatable, Sendable {
     case existingPointer
     /// Neither: `<charactersDir>/<NAME>.dossier/voice/<NAME>.vox`.
     case newDossier
+    /// The caller named the path (`VoiceBuilder.lock(_:for:voxPath:)`), so the
+    /// EC-23 rules didn't run.
+    case requested
   }
 
   /// The path written to `voices.voxalta`, relative to the CAST.md directory.
@@ -120,6 +128,45 @@ public struct VoiceLocation: Equatable, Sendable {
         for: url, below: castDir, character: member.character, fileManager: fileManager)
     }
     return VoiceLocation(relativePath: relativePath, url: url, rule: rule)
+  }
+
+  /// The location for a caller-chosen path, bypassing the EC-23 rules: for
+  /// example a new `.vox` beside the production one, so locking a replacement
+  /// voice doesn't overwrite it. Like a new destination, it must stay inside
+  /// the CAST.md directory and not clash by case with an existing folder.
+  ///
+  /// - Parameters:
+  ///   - relativePath: Relative to the CAST.md directory (an absolute path
+  ///     inside it is accepted); must end in `.vox`.
+  ///   - member: The cast member, named in any error.
+  ///   - castDirectory: The directory holding CAST.md.
+  ///   - fileManager: Used only for the case-collision check.
+  public static func resolve(
+    requested relativePath: String,
+    for member: CastMember,
+    castDirectory: URL,
+    fileManager: FileManager = .default
+  ) throws -> VoiceLocation {
+    let trimmed = relativePath.trimmingCharacters(in: .whitespaces)
+    guard !trimmed.isEmpty, trimmed.lowercased().hasSuffix(".vox"),
+      !(trimmed as NSString).lastPathComponent.hasPrefix(".")
+    else {
+      throw VoiceLocationError.invalidRequestedPath(
+        character: member.character, path: relativePath)
+    }
+    let castDir = castDirectory.standardizedFileURL
+    let url =
+      trimmed.hasPrefix("/")
+      ? URL(fileURLWithPath: trimmed).standardizedFileURL
+      : castDir.appending(path: trimmed).standardizedFileURL
+    guard isInside(url, castDir) else {
+      throw VoiceLocationError.outsideCastDirectory(character: member.character, path: relativePath)
+    }
+    try checkCaseCollisions(
+      for: url, below: castDir, character: member.character, fileManager: fileManager)
+    let castPrefix = castDir.path.hasSuffix("/") ? castDir.path : castDir.path + "/"
+    return VoiceLocation(
+      relativePath: String(url.path.dropFirst(castPrefix.count)), url: url, rule: .requested)
   }
 
   // MARK: - Helpers

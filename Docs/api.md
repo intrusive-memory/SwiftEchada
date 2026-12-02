@@ -91,6 +91,7 @@ public struct VoiceBuilder: Sendable {
     public let allowsDownload: Bool
 
     public func location(for member: CastMember) throws -> VoiceLocation
+    public func location(for member: CastMember, voxPath: String?) throws -> VoiceLocation
 
     // EC-P6: one design, locked with each size, one .vox.
     public func buildVoice(for member: CastMember, language: String = "en", accent: String? = nil,
@@ -101,12 +102,16 @@ public struct VoiceBuilder: Sendable {
     // EC-P7: candidates to play, then lock the chosen one.
     public func audition(for member: CastMember, language: String = "en", accent: String? = nil,
                          count: Int = 3, progress: …) async throws -> [VoiceAudition]
-    public func lock(_ audition: VoiceAudition, for member: CastMember,
+    // voxPath: write the .vox there (relative to CAST.md's directory) instead of the
+    // EC-23 location, e.g. a replacement beside the production voice. Must end in .vox
+    // and stay inside the CAST.md directory; checked before any model loads.
+    public func lock(_ audition: VoiceAudition, for member: CastMember, voxPath: String? = nil,
                      models: [VoiceModelSize] = [.large, .small], progress: …)
         async throws -> VoiceBuildResult
 
     // EC-P8 / EC-28: voice/sample-<variant>[-<model>].m4a.
-    public func renderSample(for member: CastMember, variant: String = "neutral", text: String? = nil,
+    // voxPath: read that .vox (as given to lock) and write the sample beside it.
+    public func renderSample(for member: CastMember, voxPath: String? = nil, variant: String = "neutral", text: String? = nil,
                              model: VoiceModelSize = .large, language: String? = nil,
                              sampleLine: String? = nil, instruct: String? = nil, progress: …)
         async throws -> VoiceSample
