@@ -291,6 +291,12 @@ document.cast[index] = result.updating(member)   // write CAST.md through SwiftR
 let auditions = try await builder.audition(for: member, count: 3)
 let locked = try await builder.lock(auditions[1], for: member)
 
+// Lock a replacement beside the production voice instead of over it, then hear it
+// before CAST.md points at it (paths are relative to the CAST.md directory).
+let draft = "characters/\(member.character).dossier/voice/\(member.character)-draft.vox"
+_ = try await builder.lock(auditions[2], for: member, voxPath: draft)
+let preview = try await builder.renderSample(for: member, voxPath: draft, variant: "neutral")
+
 // Playable sample for the dossier page.
 let sample = try await builder.renderSample(for: member, variant: "neutral")
 ```
