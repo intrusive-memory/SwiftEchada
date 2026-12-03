@@ -106,6 +106,11 @@ public struct ElevenLabsVoiceService: Sendable {
     public func pick(_ candidate: ElevenLabsVoiceCandidate, for member: CastMember,
                      castDirectory: URL, charactersDir: String = "characters",
                      voiceName: String) async throws -> ElevenLabsPickResult
+    // voxPath: write only that .vox (relative to CAST.md's directory); a file already
+    // there becomes <voxPath>.bak after the voice is saved upstream.
+    public func pick(_ candidate: ElevenLabsVoiceCandidate, for member: CastMember,
+                     castDirectory: URL, voxPath: String,
+                     voiceName: String) async throws -> ElevenLabsPickResult
     public func deleteVoice(id: String) async throws
     public func validateVoice(id: String) async throws   // premade voices; 404 → .voiceNotFound
 
@@ -145,6 +150,8 @@ public struct ElevenLabsCandidateIndex: Codable {   // index.json in --candidate
 public struct ElevenLabsPickResult {
     let character: String; let location: VoiceLocation; let voiceId: String?
     let voiceName: String; let replacedVoiceId: String?
+    let backupURL: URL?                                    // the .bak a voxPath pick made
+    static func backupURL(for voxURL: URL) -> URL          // <path>.bak
     func updating(_ member: CastMember, switchProvider: Bool = false) -> CastMember  // voices.elevenlabs
 }
 public struct ElevenLabsVoice {    // voices.elevenlabs resolved: .vox, elevenlabs://<id> or bare id
@@ -160,6 +167,14 @@ public enum ElevenLabsVoiceError: LocalizedError, Equatable, Sendable { … }
 ```
 
 The pick checks free slots first and throws `.noFreeSlot` before any save call.
+The `voxPath` pick checks the path even earlier, before any request
+(`VoiceLocation.resolve(requested:…)`: ends in `.vox`, inside the CAST.md
+directory, no case clash), and writes a new `.vox` holding only the ElevenLabs
+voice there, never the production `.vox`. A file already at `voxPath` is moved to
+`<voxPath>.bak` (replacing an older `.bak`) once ElevenLabs has saved the voice; a
+failed pick leaves it untouched and makes no backup. `backupURL` names the backup,
+`replacedVoiceId` the voice the old file held, and `updating(_:)` points
+`voices.elevenlabs` at `voxPath`.
 After writing CAST.md, delete `replacedVoiceId` (a voice echada designed earlier
 for this `.vox`) to free its slot. The CLI keeps project and CAST.md I/O, sample
 text discovery from episodes, `CHARACTER.md` `sampleLine`, the key sources

@@ -479,20 +479,32 @@ public struct ElevenLabsPickResult: Equatable, Sendable {
   /// ``ElevenLabsVoiceService/deleteVoice(id:)`` after CAST.md is written, to
   /// free its slot. `nil` when there was none or it's the same voice.
   public let replacedVoiceId: String?
+  /// Where the file that was at ``location`` went (`<path>.bak`) when
+  /// ``ElevenLabsVoiceService/pick(_:for:castDirectory:voxPath:voiceName:)``
+  /// replaced it. `nil` when there was no file, and always for the
+  /// `charactersDir` pick, which adds to the `.vox` in place.
+  public let backupURL: URL?
 
   public init(
     character: String, location: VoiceLocation, voiceId: String?, voiceName: String,
-    replacedVoiceId: String?
+    replacedVoiceId: String?, backupURL: URL? = nil
   ) {
     self.character = character
     self.location = location
     self.voiceId = voiceId
     self.voiceName = voiceName
     self.replacedVoiceId = replacedVoiceId
+    self.backupURL = backupURL
+  }
+
+  /// The backup a `voxPath` pick makes of the file it replaces: `<path>.bak`.
+  public static func backupURL(for voxURL: URL) -> URL {
+    URL(fileURLWithPath: voxURL.path + ".bak")
   }
 
   /// The member with `voices.elevenlabs` pointing at the `.vox` (Use in
-  /// production). `switchProvider` also sets `provider: elevenlabs`.
+  /// production): ``location``, which is the `voxPath` a pick was given.
+  /// `switchProvider` also sets `provider: elevenlabs`.
   public func updating(_ member: CastMember, switchProvider: Bool = false) -> CastMember {
     ElevenLabsVoices.assigning(location.relativePath, to: member, switchProvider: switchProvider)
   }

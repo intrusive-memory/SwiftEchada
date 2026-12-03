@@ -327,6 +327,156 @@ struct ElevenLabsVoiceServiceTests {
     #expect(try voice.designPreview(character: "HERO").sampleText == Self.sampleText)
   }
 
+  // MARK: - Pick into a caller-chosen .vox
+
+  static var candidateA: ElevenLabsVoiceCandidate {
+    ElevenLabsVoiceCandidate(
+      generatedVoiceId: "gen_a", previewWAV: wav(), promptSent: "p",
+      designModel: ElevenLabsVoices.defaultDesignModel, sampleText: sampleText)
+  }
+
+  static let productionPath = "characters/HERO.dossier/voice/HERO.vox"
+  static let workingPath = "characters/HERO.dossier/voice/HERO-elevenlabs.vox"
+
+  /// A lead whose production `.vox` exists (opaque bytes: nothing may open it).
+  static func lead(in dir: URL) throws -> (member: CastMember, production: Data) {
+    var member = hero
+    member.voices["voxalta"] = [productionPath]
+    let url = dir.appending(path: productionPath)
+    try FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let bytes = Data("production voxalta voice".utf8)
+    try bytes.write(to: url)
+    return (member, bytes)
+  }
+
+  static func files(in dir: URL) -> Set<String> {
+    let root = dir.standardizedFileURL.path + "/"
+    let paths = FileManager.default.enumerator(atPath: dir.path)?.allObjects as? [String] ?? []
+    return Set(
+      paths.filter { path in
+        var isDir: ObjCBool = false
+        FileManager.default.fileExists(atPath: root + path, isDirectory: &isDir)
+        return !isDir.boolValue
+      })
+  }
+
+  @Test(
+    "A voxPath outside the CAST.md directory or not ending in .vox is refused before any request",
+    arguments: ["../elsewhere/HERO.vox", "/tmp/HERO.vox", "characters/HERO.wav", "  "])
+  func pickRefusesBadVoxPath(_ voxPath: String) async throws {
+    ElevenLabsStub.reset(Self.routes())
+    let dir = try Self.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let (member, _) = try Self.lead(in: dir)
+    let before = Self.files(in: dir)
+
+    await #expect(throws: VoiceLocationError.self) {
+      try await Self.service().pick(
+        Self.candidateA, for: member, castDirectory: dir, voxPath: voxPath,
+        voiceName: "Show — HERO")
+    }
+    #expect(ElevenLabsStub.requests.isEmpty)
+    #expect(Self.files(in: dir) == before)
+  }
+
+  @Test("A voxPath pick writes only that .vox and leaves the production .vox's bytes alone")
+  func pickWritesOnlyVoxPath() async throws {
+    ElevenLabsStub.reset(Self.routes(limit: 10, used: 3))
+    let dir = try Self.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let (member, production) = try Self.lead(in: dir)
+    let before = Self.files(in: dir)
+
+    let result = try await Self.service().pick(
+      Self.candidateA, for: member, castDirectory: dir, voxPath: Self.workingPath,
+      voiceName: "Show — HERO")
+    #expect(result.location.relativePath == Self.workingPath)
+    #expect(result.location.rule == .requested)
+    #expect(result.voiceId == "voice_new")
+    #expect(result.backupURL == nil)
+    #expect(result.replacedVoiceId == nil)
+
+    #expect(Self.files(in: dir) == before.union([Self.workingPath]))
+    #expect(try Data(contentsOf: dir.appending(path: Self.productionPath)) == production)
+
+    let updated = result.updating(member)
+    #expect(updated.voices["elevenlabs"] == [Self.workingPath])
+    #expect(updated.voices["voxalta"] == [Self.productionPath])
+    let voice = try ElevenLabsVoice.resolve(for: updated, castDirectory: dir)
+    #expect(voice.voiceId == "voice_new")
+  }
+
+  @Test("A file already at voxPath becomes <voxPath>.bak, replacing an older .bak")
+  func pickBacksUpExistingFile() async throws {
+    ElevenLabsStub.reset(Self.routes(limit: 10, used: 3))
+    let dir = try Self.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let (member, production) = try Self.lead(in: dir)
+    let working = dir.appending(path: Self.workingPath)
+    let backup = dir.appending(path: Self.workingPath + ".bak")
+    let previous = Data("previous elevenlabs pick".utf8)
+    try previous.write(to: working)
+    try Data("an older backup".utf8).write(to: backup)
+
+    let result = try await Self.service().pick(
+      Self.candidateA, for: member, castDirectory: dir, voxPath: Self.workingPath,
+      voiceName: "Show — HERO")
+    #expect(result.backupURL?.standardizedFileURL == backup.standardizedFileURL)
+    #expect(
+      ElevenLabsPickResult.backupURL(for: working).lastPathComponent == "HERO-elevenlabs.vox.bak")
+    #expect(try Data(contentsOf: backup) == previous)
+    #expect(try Data(contentsOf: working) != previous)
+    #expect(try Data(contentsOf: dir.appending(path: Self.productionPath)) == production)
+    #expect(
+      Self.files(in: dir) == [Self.productionPath, Self.workingPath, Self.workingPath + ".bak"])
+    #expect(
+      try ElevenLabsVoice.resolve(for: result.updating(member), castDirectory: dir).voiceId
+        == "voice_new")
+  }
+
+  @Test("A failed save leaves the file at voxPath untouched and makes no .bak")
+  func failedPickKeepsExistingFile() async throws {
+    let ok = Self.routes(limit: 10, used: 3)
+    ElevenLabsStub.reset { request in
+      request.method == "POST" && request.path == "/v1/text-to-voice"
+        ? (400, Self.json(["detail": "bad request"])) : ok(request)
+    }
+    let dir = try Self.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let (member, production) = try Self.lead(in: dir)
+    let working = dir.appending(path: Self.workingPath)
+    let previous = Data("previous elevenlabs pick".utf8)
+    try previous.write(to: working)
+    let before = Self.files(in: dir)
+
+    await #expect(throws: (any Error).self) {
+      try await Self.service().pick(
+        Self.candidateA, for: member, castDirectory: dir, voxPath: Self.workingPath,
+        voiceName: "Show — HERO")
+    }
+    #expect(ElevenLabsStub.requests.contains { $0.path == "/v1/text-to-voice" })
+    #expect(try Data(contentsOf: working) == previous)
+    #expect(try Data(contentsOf: dir.appending(path: Self.productionPath)) == production)
+    #expect(Self.files(in: dir) == before)
+  }
+
+  @Test("A voxPath pick with no free slot writes nothing")
+  func voxPathPickNeedsFreeSlot() async throws {
+    ElevenLabsStub.reset(Self.routes(limit: 10, used: 10))
+    let dir = try Self.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let (member, _) = try Self.lead(in: dir)
+    let before = Self.files(in: dir)
+    await #expect(throws: ElevenLabsVoiceError.noFreeSlot(character: "HERO")) {
+      try await Self.service().pick(
+        Self.candidateA, for: member, castDirectory: dir, voxPath: Self.workingPath,
+        voiceName: "Show — HERO")
+    }
+    #expect(ElevenLabsStub.requests.map(\.path) == ["/v1/user/subscription"])
+    #expect(Self.files(in: dir) == before)
+  }
+
   // MARK: - Premade voices
 
   @Test("A premade voice id is validated, and a 404 is voiceNotFound")
