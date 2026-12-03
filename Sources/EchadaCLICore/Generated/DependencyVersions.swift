@@ -19,7 +19,7 @@ enum DependencyVersions {
   /// Declared in Package.swift, in manifest order.
   static let direct: [Direct] = [
     Direct(name: "SwiftProyecto", requirement: "5.5.2 ..< 6.0.0", resolved: "5.5.2"),
-    Direct(name: "SwiftReparto", requirement: "0.4.0 ..< 1.0.0", resolved: "0.4.0"),
+    Direct(name: "SwiftReparto", requirement: "0.5.0 ..< 1.0.0", resolved: "0.5.0"),
     Direct(name: "SwiftVoxAlta", requirement: "0.16.0 ..< 1.0.0", resolved: "0.16.0"),
     Direct(name: "SwiftHablare", requirement: "7.1.0 ..< 8.0.0", resolved: "7.1.0"),
     Direct(name: "SwiftHablareOnce", requirement: "0.2.0 ..< 1.0.0", resolved: "0.2.0"),
