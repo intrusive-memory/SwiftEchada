@@ -98,7 +98,7 @@ Full architecture: [Docs/architecture.md](Docs/architecture.md)
 ## Queryable Codemap
 
 A prebuilt [graphify](https://pypi.org/project/graphifyy/) knowledge graph of this
-codebase lives in [`graphify-out/`](graphify-out/) — 1454 nodes · 2846 edges across 75
+codebase lives in [`graphify-out/`](graphify-out/) — 1667 nodes · 3414 edges across 95
 communities, mapping how the library, CLI, tests, and fixtures connect. **Prefer
 querying it before grepping** when answering architecture or "what connects to what"
 questions:
