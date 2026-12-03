@@ -6,7 +6,7 @@ type: project
 
 Universal project documentation for AI agents. Agent-specific files: [CLAUDE.md](CLAUDE.md), [GEMINI.md](GEMINI.md).
 
-**Version**: 3.4.0 | **Swift**: 6.2 | **Platforms**: macOS 27+, iOS 27+
+**Version**: 3.5.0 | **Swift**: 6.2 | **Platforms**: macOS 27+, iOS 27+
 
 ---
 
@@ -17,7 +17,7 @@ SwiftEchada generates on-device custom voices from text prompts for the cast in 
 **Ownership split (v2.0.0)**: `PROJECT.md` is [SwiftProyecto](https://github.com/intrusive-memory/SwiftProyecto)'s config file (project identity, episode discovery, `tts` config). `CAST.md` is [SwiftReparto](https://github.com/intrusive-memory/SwiftReparto)'s config file (cast roster, voice prompts, voice pointers). SwiftEchada is a consumer of both: it creates voice assets and records where they went — in `CAST.md`. An older `PROJECT.md` that still holds a `cast:` block is migrated automatically the first time any generate stage opens it: the roster moves into `CAST.md`, every character is checked, the original is saved as `PROJECT.md.bak`, and the `cast:` block is removed and `schemaVersion: 5` stamped.
 
 - **Library** (`SwiftEchada`): Pure data types -- `CharacterProfile`. Depends only on SwiftReparto (a leaf package: `CastMember`, `Gender`, `CastDocument`, `CastMarkdownParser`, `canonicalName`). No ML.
-- **Voice library** (`EchadaVoice`): what an app links (Personaje Part B). `VoiceBuilder` (build both model sizes in one call, audition + lock, samples to `.m4a`, progress, cancellation), `VoiceLocation` (EC-23/EC-24: where a `.vox` goes and its canonical file name), and the batch `CastVoiceGenerator` the CLI uses. Depends on SwiftVoxAlta, MLX, vox-format, SwiftReparto. **No ArgumentParser, no PROJECT.md reader** — `EchadaVoiceTests` depends on it alone to keep it that way. Writes `.vox`/`.m4a` files only, never CAST.md or `manifest.json`.
+- **Voice library** (`EchadaVoice`): what an app links (Personaje Part B). `VoiceBuilder` (build both model sizes in one call, audition + lock, samples to `.m4a`, progress, cancellation), `VoiceLocation` (EC-23/EC-24: where a `.vox` goes and its canonical file name), the batch `CastVoiceGenerator` the CLI uses, and (UD40) the ElevenLabs workflow: `ElevenLabsVoiceService` (caller-supplied key, injectable `URLSession`: account status, design, pick, delete, validate, samples), `ElevenLabsVoices` (credit estimates, `.vox` location, `assigning`), `ElevenLabsVoiceSlots`, `ElevenLabsCandidateIndex`, `ElevenLabsVoice`, `ElevenLabsSampleRequest`, `ElevenLabsPickResult.updating(_:switchProvider:)`. The CLI's `voices design`/`--pick`/`assign`/`sample --provider elevenlabs` run on these through `package`-access seams (`ElevenLabsVoiceService.design(using:…)`/`save(_:using:…)`). Depends on SwiftVoxAlta, MLX, vox-format, SwiftReparto, SwiftHablare, SwiftHablareOnce, SwiftOnce. **No ArgumentParser, no PROJECT.md reader** — `EchadaVoiceTests` depends on it alone to keep it that way. Writes `.vox`/`.m4a` files only, never CAST.md or `manifest.json`.
 - **CLI** (`echada` / `EchadaCLICore`): commands on top of `EchadaVoice`. Keeps SwiftProyecto for project-level `PROJECT.md` fields (`title`, `episodesDir`, `filePattern`, `tts.model`), reads `personaje.charactersDir` with Yams, and SwiftLlavero for `--llm` / `echada auth`.
 
 ## Build and Test (30-second version)
@@ -80,7 +80,7 @@ Full CLI reference: [Docs/api.md](Docs/api.md#cli-echada)
 
 ```
 Library:  SwiftEchada --> SwiftReparto (CAST.md schema; pure data types, no ML)
-Voice:    EchadaVoice --> SwiftEchada + SwiftReparto + SwiftVoxAlta + MLX + vox-format (no ArgumentParser)
+Voice:    EchadaVoice --> SwiftEchada + SwiftReparto + SwiftVoxAlta + MLX + vox-format + SwiftHablareOnce + SwiftOnce (no ArgumentParser)
 CLI:      echada --> EchadaCLICore --> EchadaVoice + SwiftProyecto + SwiftLlavero + Yams + ArgumentParser
 ```
 
@@ -98,7 +98,7 @@ Full architecture: [Docs/architecture.md](Docs/architecture.md)
 ## Queryable Codemap
 
 A prebuilt [graphify](https://pypi.org/project/graphifyy/) knowledge graph of this
-codebase lives in [`graphify-out/`](graphify-out/) — 1454 nodes · 2846 edges across 75
+codebase lives in [`graphify-out/`](graphify-out/) — 1667 nodes · 3414 edges across 95
 communities, mapping how the library, CLI, tests, and fixtures connect. **Prefer
 querying it before grepping** when answering architecture or "what connects to what"
 questions:

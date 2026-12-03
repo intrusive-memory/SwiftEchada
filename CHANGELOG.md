@@ -11,6 +11,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+
+## [3.5.0] - 2026-12-03
+
+### Added
+
+- The ElevenLabs voice workflow is public in `EchadaVoice` (UD40), so an app can run
+  each step on its own with the API key it keeps (never read from the environment or
+  files) and its own `URLSession`:
+  - `ElevenLabsVoiceService(apiKey:session:)`: `accountStatus()` (credits left and
+    voice slots, one subscription call), `voiceSlots()`, `remainingCredits()`,
+    `design(prompt:sampleText:designModel:)` (hosted auditions),
+    `pick(_:for:castDirectory:charactersDir:voiceName:)` (refused with
+    `ElevenLabsVoiceError.noFreeSlot` before any save call), `deleteVoice(id:)`,
+    `validateVoice(id:)`, `estimateCredits(_:)`, `synthesize(_:)` and
+    `renderSample(_:to:)`.
+  - `ElevenLabsVoices`: `estimateDesignCredits(sampleText:)` /
+    `(sampleTexts:)`, `voxLocation(for:castDirectory:charactersDir:)`,
+    `assigning(_:to:switchProvider:)`, `normalizeVoiceId(_:)`, `voiceName(project:character:)`,
+    `provider(of:)` and the provider, model and sample-text constants.
+  - `ElevenLabsVoiceSlots` (`require(_:)`), `ElevenLabsAccountStatus`,
+    `ElevenLabsVoiceCandidate`, `ElevenLabsCandidateIndex` (the `index.json` of
+    `--candidates-dir`: `record(_:for:in:)`, `entry(generatedVoiceId:characters:)`,
+    `candidate(for:in:)`), `ElevenLabsVoice` (`resolve(for:castDirectory:)`,
+    `designPreview(character:)`), `ElevenLabsSampleRequest`, `ElevenLabsPickResult`
+    (`updating(_:switchProvider:)` sets `voices.elevenlabs`; like
+    `VoiceBuildResult.updating(_:)`, the caller writes CAST.md through SwiftReparto)
+    and `ElevenLabsVoiceError`.
+- `EchadaVoice` now depends on SwiftHablare, SwiftHablareOnce and SwiftOnce (still no
+  ArgumentParser).
+
+### Changed
+
+- `echada voices design` (and `--pick`), `echada voices assign` and
+  `echada sample --provider elevenlabs` run on the `EchadaVoice` types. Their
+  behaviour, messages and `index.json` format are unchanged.
+
 ## [3.4.0] - 2026-12-01
 
 ### Added

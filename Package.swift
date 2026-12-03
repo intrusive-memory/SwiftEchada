@@ -33,7 +33,7 @@ let package = Package(
       url: "https://github.com/intrusive-memory/SwiftProyecto.git", .upToNextMajor(from: "5.5.2")),
     // 0.2.0: role, manifest, canonicalName (EC-23, EC-24).
     .package(
-      url: "https://github.com/intrusive-memory/SwiftReparto.git", .upToNextMajor(from: "0.4.0")),
+      url: "https://github.com/intrusive-memory/SwiftReparto.git", .upToNextMajor(from: "0.5.0")),
     // 0.16.0: VoxAltaModelManager(allowsDownload:) and isModelOnDisk(_:in:).
     .package(
       url: "https://github.com/intrusive-memory/SwiftVoxAlta.git", .upToNextMajor(from: "0.16.0")),
@@ -88,6 +88,10 @@ let package = Package(
         .product(name: "MLXAudioTTS", package: "mlx-audio-swift"),
         .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
         .product(name: "VoxFormat", package: "vox-format"),
+        // The ElevenLabs voice workflow (UD40): design, pick, samples, slots and credits.
+        .product(name: "SwiftHablare", package: "SwiftHablare"),
+        .product(name: "SwiftHablareOnce", package: "SwiftHablareOnce"),
+        .product(name: "SwiftOnce", package: "SwiftOnce"),
       ],
       swiftSettings: [
         .enableUpcomingFeature("StrictConcurrency")

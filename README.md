@@ -306,6 +306,40 @@ SwiftReparto and `manifest.json` through SwiftDossier. It has no ArgumentParser
 dependency, honours task cancellation, unloads its models after each call, and
 reads models from the shared App Group cache (`group.intrusive-memory.models`).
 
+### ElevenLabs voices in an app (`EchadaVoice`)
+
+The `echada voices design` / `--pick` / `sample --provider elevenlabs` steps, one at a
+time, with the key passed in (an app keeps it in the Keychain; EchadaVoice never reads
+the environment or files for it) and an injectable `URLSession`:
+
+```swift
+let service = try await ElevenLabsVoiceService(apiKey: keyFromKeychain)
+
+// Before a round: what it costs, what's left, free voice slots.
+let cost = ElevenLabsVoices.estimateDesignCredits(sampleText: line)
+let status = try await service.accountStatus()   // creditsRemaining, slots.free
+
+// Hosted auditions (no voice slot spent); keep them across launches.
+let candidates = try await service.design(prompt: member.voicePrompt!, sampleText: line)
+var index = try ElevenLabsCandidateIndex.load(from: dir) ?? ElevenLabsCandidateIndex(project: title)
+try index.record(candidates, for: member.character, in: dir)
+try index.write(to: dir)
+
+// Pick selected voice: refused with ElevenLabsVoiceError.noFreeSlot before any save.
+let picked = try await service.pick(
+  candidates[1], for: member, castDirectory: castDir,
+  voiceName: ElevenLabsVoices.voiceName(project: title, character: member.character))
+document.cast[i] = picked.updating(member)       // Use in production: voices.elevenlabs
+if let old = picked.replacedVoiceId { try await service.deleteVoice(id: old) }
+
+// Hosted sample, credits first.
+let voice = try ElevenLabsVoice.resolve(for: document.cast[i], castDirectory: castDir)
+let request = ElevenLabsSampleRequest(variant: "neutral", text: line, voice: voice, member: member)
+let credits = service.estimateCredits(request)
+let out = try ElevenLabsSampleRequest.sampleLocation(for: member, variant: "neutral", castDirectory: castDir)
+try await service.renderSample(request, to: out.url)
+```
+
 ### Character Profiles
 
 ```swift
@@ -339,7 +373,7 @@ let text = try AuditionSentence.auditionSentence(language: "en", character: "NAR
 
 ```
 Library:  SwiftEchada → SwiftReparto (CAST.md schema — a leaf package)
-Voice:    EchadaVoice → SwiftEchada + SwiftReparto + SwiftVoxAlta + MLX + vox-format (no ArgumentParser)
+Voice:    EchadaVoice → SwiftEchada + SwiftReparto + SwiftVoxAlta + MLX + vox-format + SwiftHablareOnce + SwiftOnce (no ArgumentParser)
 CLI:      echada → EchadaCLICore → EchadaVoice + SwiftProyecto + SwiftLlavero + ArgumentParser
 ```
 
