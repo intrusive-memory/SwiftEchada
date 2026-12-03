@@ -82,6 +82,90 @@ ArgumentParser and no PROJECT.md reader in its dependency closure. It writes
 `.vox` and `.m4a` files only; CAST.md goes through SwiftReparto and
 `manifest.json` through SwiftDossier.
 
+### ElevenLabs voices (UD40)
+
+The ElevenLabs steps of `echada voices design`/`--pick`, `voices assign` and
+`sample --provider elevenlabs`, as public types. The caller passes the API key
+(never read from the environment or files here) and may pass a `URLSession`
+(tests register a `URLProtocol` stub). Nothing writes CAST.md: results return an
+updated `CastMember` for the caller to write through SwiftReparto.
+
+```swift
+public struct ElevenLabsVoiceService: Sendable {
+    public init(apiKey: String, session: URLSession = .shared) async throws
+
+    // Before a round
+    public func accountStatus() async throws -> ElevenLabsAccountStatus  // one subscription call
+    public func voiceSlots() async throws -> ElevenLabsVoiceSlots
+    public func remainingCredits() async -> Int?
+
+    // Hosted auditions, then the pick
+    public func design(prompt: String, sampleText: String,
+                       designModel: String = ElevenLabsVoices.defaultDesignModel)
+        async throws -> [ElevenLabsVoiceCandidate]          // no voice slot spent
+    public func pick(_ candidate: ElevenLabsVoiceCandidate, for member: CastMember,
+                     castDirectory: URL, charactersDir: String = "characters",
+                     voiceName: String) async throws -> ElevenLabsPickResult
+    public func deleteVoice(id: String) async throws
+    public func validateVoice(id: String) async throws   // premade voices; 404 → .voiceNotFound
+
+    // Hosted samples
+    public func estimateCredits(_ request: ElevenLabsSampleRequest) -> Int   // no API call
+    public func synthesize(_ request: ElevenLabsSampleRequest) async throws -> Data  // WAV
+    @discardableResult
+    public func renderSample(_ request: ElevenLabsSampleRequest, to output: URL) async throws -> Int
+}
+
+public enum ElevenLabsVoices {
+    public static let providerID: String              // "elevenlabs"
+    public static let sampleTextLengthRange: ClosedRange<Int>   // 100...1000
+    public static let defaultDesignModel: String      // eleven_multilingual_ttv_v2
+    public static let designModels: [String]
+    public static let defaultSpeechModel: String      // eleven_v4
+    public static func voiceName(project: String, character: String) -> String
+    public static func normalizeVoiceId(_ input: String) -> String
+    public static func provider(of member: CastMember) -> String?
+    public static func estimateDesignCredits(sampleText: String) -> Int
+    public static func estimateDesignCredits(sampleTexts: [String]) -> Int
+    public static func voxLocation(for member: CastMember, castDirectory: URL,
+                                   charactersDir: String = "characters") throws -> VoiceLocation
+    public static func assigning(_ pointer: String, to member: CastMember,
+                                 switchProvider: Bool = false) -> CastMember
+}
+
+public struct ElevenLabsVoiceSlots { var limit, used: Int; var free: Int; func require(_ needed: Int) throws }
+public struct ElevenLabsAccountStatus { var creditsRemaining: Int?; var slots: ElevenLabsVoiceSlots }
+public struct ElevenLabsVoiceCandidate: Codable { generatedVoiceId, previewWAV, promptSent, designModel, sampleText }
+public struct ElevenLabsCandidateIndex: Codable {   // index.json in --candidates-dir
+    static func load(from: URL) throws -> Self?; func write(to: URL) throws
+    mutating func record(_: [ElevenLabsVoiceCandidate], for character: String, in: URL) throws -> [Entry]
+    func entry(generatedVoiceId: String, characters: [String] = []) throws -> Entry
+    func candidate(for: Entry, in: URL) throws -> ElevenLabsVoiceCandidate
+}
+public struct ElevenLabsPickResult {
+    let character: String; let location: VoiceLocation; let voiceId: String?
+    let voiceName: String; let replacedVoiceId: String?
+    func updating(_ member: CastMember, switchProvider: Bool = false) -> CastMember  // voices.elevenlabs
+}
+public struct ElevenLabsVoice {    // voices.elevenlabs resolved: .vox, elevenlabs://<id> or bare id
+    static func resolve(for: CastMember, castDirectory: URL) throws -> ElevenLabsVoice
+    func designPreview(character: String) throws -> ElevenLabsDesignPreview   // 0 credits
+}
+public struct ElevenLabsSampleRequest {
+    init(text:voiceId:languageCode:instruct:model:)
+    init(variant:text:voice:member:instruct:model:)   // instruct defaults to the variant, none for neutral
+    static func sampleLocation(for:variant:castDirectory:charactersDir:) throws -> (relativePath: String, url: URL)
+}
+public enum ElevenLabsVoiceError: LocalizedError, Equatable, Sendable { … }
+```
+
+The pick checks free slots first and throws `.noFreeSlot` before any save call.
+After writing CAST.md, delete `replacedVoiceId` (a voice echada designed earlier
+for this `.vox`) to free its slot. The CLI keeps project and CAST.md I/O, sample
+text discovery from episodes, `CHARACTER.md` `sampleLine`, the key sources
+(environment, Keychain, pre-7.0 item) and logging; it reaches the service's
+designer through `package`-access seams so its tests inject a fake.
+
 ### `VoiceBuilder` (struct)
 
 ```swift

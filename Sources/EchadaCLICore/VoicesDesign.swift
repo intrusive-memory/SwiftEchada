@@ -77,43 +77,8 @@ enum VoicesDesignError: LocalizedError, Equatable {
   }
 }
 
-/// The index `--candidates-dir` writes next to the preview WAVs.
-struct VoiceCandidateIndex: Codable, Equatable {
-  struct Entry: Codable, Equatable {
-    var character: String
-    var generatedVoiceId: String
-    var previewFile: String
-    var promptSent: String
-    var designModel: String
-    var sampleText: String
-
-    enum CodingKeys: String, CodingKey {
-      case character
-      case generatedVoiceId = "generated_voice_id"
-      case previewFile = "preview_file"
-      case promptSent = "prompt_sent"
-      case designModel = "design_model"
-      case sampleText = "sample_text"
-    }
-  }
-
-  static let fileName = "index.json"
-  var project: String
-  var candidates: [Entry]
-
-  static func load(from dir: URL) throws -> VoiceCandidateIndex? {
-    let url = dir.appendingPathComponent(fileName)
-    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-    return try JSONDecoder().decode(VoiceCandidateIndex.self, from: Data(contentsOf: url))
-  }
-
-  func write(to dir: URL) throws {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(self).write(
-      to: dir.appendingPathComponent(Self.fileName), options: .atomic)
-  }
-}
+/// The index `--candidates-dir` writes next to the preview WAVs (public in EchadaVoice).
+typealias VoiceCandidateIndex = ElevenLabsCandidateIndex
 
 /// The work of `echada voices design`, with the ElevenLabs seam injected so tests run offline.
 struct VoicesDesignRunner {
@@ -176,8 +141,7 @@ struct VoicesDesignRunner {
   // MARK: - Selection (EL-4.2)
 
   static func provider(of member: CastMember) -> String? {
-    guard let value = member[extra: "provider"], !value.isNull else { return nil }
-    return try? value.decode(String.self)
+    ElevenLabsVoices.provider(of: member)
   }
 
   private func select(from roster: [CastMember]) throws -> [CastMember] {
@@ -279,9 +243,11 @@ struct VoicesDesignRunner {
 
     // EL-4.2: refuse when designs exceed free slots.
     let slots = try await backend.slots()
-    if jobs.count > slots.free {
+    do {
+      try slots.require(jobs.count)
+    } catch ElevenLabsVoiceError.slotShortfall(let needed, let free, let limit, let used) {
       throw VoicesDesignError.slotShortfall(
-        needed: jobs.count, free: slots.free, limit: slots.limit, used: slots.used,
+        needed: needed, free: free, limit: limit, used: used,
         characters: jobs.map(\.member.character))
     }
 
@@ -305,10 +271,10 @@ struct VoicesDesignRunner {
       let designer = backend.designer(
         voiceName: Self.voiceName(project: context.title, character: character),
         designModel: designModel)
-      let candidates: [VoiceCandidate]
+      let candidates: [ElevenLabsVoiceCandidate]
       do {
-        candidates = try await designer.design(
-          VoiceDesignRequest(description: job.prompt, sampleText: job.sample))
+        candidates = try await ElevenLabsVoiceService.design(
+          using: designer, prompt: job.prompt, sampleText: job.sample, designModel: designModel)
       } catch {
         let failure = VoicesDesignError.designRejected(
           character: character, reason: Self.describe(error))
@@ -316,17 +282,8 @@ struct VoicesDesignRunner {
         outcome.failures.append(failure)
         continue
       }
-      let safe = try VoiceLocation.fileName(for: character)
-      index.candidates.removeAll { $0.character == character }
-      for (offset, candidate) in candidates.enumerated() {
-        let id = candidate.handle.identifier
-        let fileName = "\(safe)-\(offset + 1)-\(Self.fileSafe(id)).wav"
-        try candidate.preview.data.write(to: dir.appendingPathComponent(fileName), options: .atomic)
-        index.candidates.append(
-          VoiceCandidateIndex.Entry(
-            character: character, generatedVoiceId: id, previewFile: fileName,
-            promptSent: candidate.promptSent, designModel: designModel, sampleText: job.sample))
-        log("  \(character): \(id)  \(fileName)")
+      for entry in try index.record(candidates, for: character, in: dir) {
+        log("  \(character): \(entry.generatedVoiceId)  \(entry.previewFile)")
       }
       outcome.designed.append(character)
     }
@@ -348,17 +305,13 @@ struct VoicesDesignRunner {
     guard let index = try VoiceCandidateIndex.load(from: dir) else {
       throw VoicesDesignError.pickNotFound(id: id, dir: candidatesDir)
     }
-    var matches = index.candidates.filter { $0.generatedVoiceId == id }
-    if !characters.isEmpty {
-      matches = matches.filter { entry in
-        characters.contains { $0.localizedCaseInsensitiveCompare(entry.character) == .orderedSame }
-      }
-    }
-    guard let entry = matches.first else {
+    let entry: VoiceCandidateIndex.Entry
+    do {
+      entry = try index.entry(generatedVoiceId: id, characters: characters)
+    } catch ElevenLabsVoiceError.ambiguousCandidate(_, let names) {
+      throw VoicesDesignError.pickAmbiguousCharacter(id: id, characters: names)
+    } catch ElevenLabsVoiceError.candidateNotFound {
       throw VoicesDesignError.pickNotFound(id: id, dir: candidatesDir)
-    }
-    guard Set(matches.map(\.character)).count == 1 else {
-      throw VoicesDesignError.pickAmbiguousCharacter(id: id, characters: matches.map(\.character))
     }
     guard let member = context.roster.first(where: { $0.character == entry.character }) else {
       throw VoicesDesignError.unknownCharacter(
@@ -366,39 +319,30 @@ struct VoicesDesignRunner {
     }
     let character = member.character
 
+    // The free-slot check comes before anything is read or saved.
     let slots = try await backend.slots()
     guard slots.free >= 1 else { throw VoicesDesignError.pickNeedsFreeSlot(character: character) }
 
-    let previewURL = dir.appendingPathComponent(entry.previewFile)
-    guard let wav = try? Data(contentsOf: previewURL) else {
-      throw VoicesDesignError.previewMissing(path: previewURL.path)
+    let stored: ElevenLabsVoiceCandidate
+    do {
+      stored = try index.candidate(for: entry, in: dir)
+    } catch ElevenLabsVoiceError.previewMissing(let path) {
+      throw VoicesDesignError.previewMissing(path: path)
     }
     let candidate = try backend.candidate(
-      generatedVoiceId: entry.generatedVoiceId, previewWAV: wav, designModel: entry.designModel,
-      sampleText: entry.sampleText, description: entry.promptSent)
+      generatedVoiceId: stored.generatedVoiceId, previewWAV: stored.previewWAV,
+      designModel: stored.designModel, sampleText: stored.sampleText,
+      description: stored.promptSent)
 
     // Open the character's existing .vox so the qwen3-tts entries survive; create one if none.
-    let location = try voxLocation(for: member, context: context)
+    let location = try ElevenLabsVoices.voxLocation(
+      for: member, castDirectory: context.castURL.deletingLastPathComponent(),
+      charactersDir: context.charactersDir)
     let voiceName = Self.voiceName(project: context.title, character: character)
-    var asset: VoiceAsset
-    if FileManager.default.fileExists(atPath: location.url.path) {
-      asset = try VoiceAsset(contentsOf: location.url)
-    } else {
-      asset = VoiceAsset(
-        name: voiceName, description: member.voicePrompt ?? entry.promptSent)
-    }
-    // Only a voice this tool designed (recorded in the .vox) is ever deleted on redesign;
-    // a bare library id in CAST.md belongs to the library.
-    let oldVoiceId =
-      asset.extensionFields(forEngine: ElevenLabsProviderID.value)?["voice_id"] as? String
-
     let designer = backend.designer(voiceName: voiceName, designModel: entry.designModel)
-    try await designer.save(candidate, into: &asset)
-    try FileManager.default.createDirectory(
-      at: location.url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try asset.write(to: location.url)
-    let newVoiceId =
-      asset.extensionFields(forEngine: ElevenLabsProviderID.value)?["voice_id"] as? String
+    let result = try await ElevenLabsVoiceService.save(
+      candidate, using: designer, member: member, location: location, voiceName: voiceName,
+      description: entry.promptSent)
 
     // CAST.md: parse → mutate one member → write.
     let castParser = CastMarkdownParser()
@@ -406,15 +350,13 @@ struct VoicesDesignRunner {
     guard let at = document.cast.firstIndex(where: { $0.character == character }) else {
       throw VoicesDesignError.unknownCharacter(character, available: document.cast.map(\.character))
     }
-    document.cast[at].voices[ElevenLabsProviderID.value] = [location.relativePath]
-    if switchProvider {
-      document.cast[at].setExtra(try AnyCodable(ElevenLabsProviderID.value), forKey: "provider")
-    }
+    document.cast[at] = result.updating(document.cast[at], switchProvider: switchProvider)
     try castParser.write(document: document, to: context.castURL)
-    log("\(character): saved \(voiceName) (\(newVoiceId ?? "?")) → \(location.relativePath)")
+    log(
+      "\(character): saved \(voiceName) (\(result.voiceId ?? "?")) → \(location.relativePath)")
 
     // EL-4.5: the previous voice goes only after the new one is saved.
-    if let oldVoiceId, oldVoiceId != newVoiceId {
+    if let oldVoiceId = result.replacedVoiceId {
       do {
         try await designer.delete(
           .catalog(pluginId: ElevenLabsProviderID.value, voiceId: oldVoiceId))
@@ -426,43 +368,22 @@ struct VoicesDesignRunner {
     }
   }
 
-  /// An existing ElevenLabs `.vox` pointer wins; otherwise the standard voice location.
-  private func voxLocation(for member: CastMember, context: Context) throws -> (
-    relativePath: String, url: URL
-  ) {
-    let castDir = context.castURL.deletingLastPathComponent()
-    if let existing = member.voices[ElevenLabsProviderID.value]?.first, existing.hasSuffix(".vox") {
-      let url =
-        existing.hasPrefix("/")
-        ? URL(fileURLWithPath: existing).standardizedFileURL
-        : castDir.appending(path: existing).standardizedFileURL
-      return (existing, url)
-    }
-    let resolved = try VoiceLocation.resolve(
-      for: member, castDirectory: castDir, charactersDir: context.charactersDir)
-    return (resolved.relativePath, resolved.url)
-  }
-
   // MARK: - Helpers
 
   static func voiceName(project: String, character: String) -> String {
-    "\(project) — \(character)"
+    ElevenLabsVoices.voiceName(project: project, character: character)
   }
 
   static func describe(_ error: Error) -> String {
     (error as? LocalizedError)?.errorDescription ?? String(describing: error)
   }
-
-  private static func fileSafe(_ id: String) -> String {
-    String(id.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" ? $0 : "_" })
-  }
 }
 
 enum ElevenLabsProviderID {
-  static let value = "elevenlabs"
+  static let value = ElevenLabsVoices.providerID
 }
 
 enum ElevenLabsSampleText {
   /// ElevenLabs requires the preview line to be 100-1,000 characters.
-  static let range = 100...1000
+  static let range = ElevenLabsVoices.sampleTextLengthRange
 }

@@ -1,3 +1,4 @@
+import EchadaVoice
 import Foundation
 import SwiftProyecto
 import SwiftReparto
@@ -41,11 +42,7 @@ struct VoicesAssignRunner {
 
   /// `elevenlabs://<id>[?query]` and bare ids both normalize to the bare id (EL-3.1).
   static func normalize(_ input: String) -> String {
-    var id = input.trimmingCharacters(in: .whitespacesAndNewlines)
-    let scheme = "\(ElevenLabsProviderID.value)://"
-    if id.lowercased().hasPrefix(scheme) { id = String(id.dropFirst(scheme.count)) }
-    if let q = id.firstIndex(where: { $0 == "?" || $0 == "#" }) { id = String(id[..<q]) }
-    return id.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    ElevenLabsVoices.normalizeVoiceId(input)
   }
 
   func run() async throws {
@@ -73,10 +70,8 @@ struct VoicesAssignRunner {
     // Validate before touching CAST.md.
     try await backend.validateVoice(id: id)
 
-    document.cast[at].voices[ElevenLabsProviderID.value] = [id]
-    if switchProvider {
-      document.cast[at].setExtra(try AnyCodable(ElevenLabsProviderID.value), forKey: "provider")
-    }
+    document.cast[at] = ElevenLabsVoices.assigning(
+      id, to: document.cast[at], switchProvider: switchProvider)
     try parser.write(document: document, to: castURL)
     log("\(document.cast[at].character): assigned ElevenLabs voice \(id)")
   }
