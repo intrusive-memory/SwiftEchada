@@ -332,6 +332,13 @@ let picked = try await service.pick(
 document.cast[i] = picked.updating(member)       // Use in production: voices.elevenlabs
 if let old = picked.replacedVoiceId { try await service.deleteVoice(id: old) }
 
+// Or keep the production .vox untouched: pick into a working copy beside it. A file
+// already there becomes "<voxPath>.bak" (picked.backupURL) once the voice is saved.
+let working = try await service.pick(
+  candidates[1], for: member, castDirectory: castDir,
+  voxPath: "characters/HERO.dossier/voice/HERO-elevenlabs.vox",
+  voiceName: ElevenLabsVoices.voiceName(project: title, character: member.character))
+
 // Hosted sample, credits first.
 let voice = try ElevenLabsVoice.resolve(for: document.cast[i], castDirectory: castDir)
 let request = ElevenLabsSampleRequest(variant: "neutral", text: line, voice: voice, member: member)

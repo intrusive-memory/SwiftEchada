@@ -11,6 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ElevenLabsVoiceService.pick(_:for:castDirectory:voxPath:voiceName:)`: saves the
+  picked ElevenLabs voice into a `.vox` the caller names (relative to the CAST.md
+  directory) instead of the member's existing `voices.elevenlabs` file or the EC-23
+  location, which for a lead is the production VoxAlta `.vox`. No other `.vox` is
+  opened for writing. `voxPath` goes through
+  `VoiceLocation.resolve(requested:for:castDirectory:fileManager:)` (ends in `.vox`,
+  stays inside the CAST.md directory, no case clash) before any request. The new
+  `.vox` holds only the ElevenLabs voice; a file already at `voxPath` is moved to
+  `<voxPath>.bak` (an older `.bak` is replaced), and only after ElevenLabs saved the
+  voice, so a failed pick leaves it in place and makes no backup.
+- `ElevenLabsPickResult.backupURL` (the `.bak` a `voxPath` pick made, else `nil`;
+  the memberwise `init` takes it as a trailing `backupURL:` defaulting to `nil`) and
+  `ElevenLabsPickResult.backupURL(for:)`.
+
+The existing `pick(_:for:castDirectory:charactersDir:voiceName:)` and the CLI's
+`voices design --pick` are unchanged.
 
 ## [3.5.0] - 2026-12-03
 

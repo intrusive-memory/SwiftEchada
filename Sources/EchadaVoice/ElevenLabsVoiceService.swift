@@ -13,7 +13,9 @@ import SwiftReparto
 ///    (previews; no voice slot spent). Keep them with ``ElevenLabsCandidateIndex``.
 /// 3. ``pick(_:for:castDirectory:charactersDir:voiceName:)``: saves the chosen
 ///    candidate as a voice and into the member's `.vox`. Refused with no free
-///    slot before anything is saved.
+///    slot before anything is saved. ``pick(_:for:castDirectory:voxPath:voiceName:)``
+///    writes a `.vox` the caller names instead (backing up a file already there),
+///    so the production `.vox` is never touched.
 /// 4. ``estimateCredits(_:)`` then ``renderSample(_:to:)``: hosted samples.
 /// 5. ``ElevenLabsPickResult/updating(_:switchProvider:)`` (or
 ///    ``ElevenLabsVoices/assigning(_:to:switchProvider:)`` for a premade voice
@@ -132,6 +134,46 @@ public struct ElevenLabsVoiceService: Sendable {
       location: location, voiceName: voiceName, description: candidate.promptSent)
   }
 
+  /// Saves `candidate` as a permanent ElevenLabs voice named `voiceName`, into
+  /// the `.vox` at `voxPath` only: for example a working copy beside the
+  /// production `.vox`, so a pick never touches the file production reads. No
+  /// other `.vox` is opened for writing. Uses one voice slot.
+  ///
+  /// `voxPath` is checked first, before any request
+  /// (``VoiceLocation/resolve(requested:for:castDirectory:fileManager:)``: it
+  /// must end in `.vox`, stay inside the CAST.md directory and not clash by
+  /// case with an existing folder). Then the free-slot check runs: with no free
+  /// slot this throws ``ElevenLabsVoiceError/noFreeSlot(character:)`` and
+  /// nothing is saved.
+  ///
+  /// The new `.vox` holds only the ElevenLabs voice. When a file already sits
+  /// at `voxPath`, it is moved to `<voxPath>.bak` (replacing an older `.bak`:
+  /// one backup is kept), and only after ElevenLabs saved the voice, so a
+  /// failed pick leaves the existing file in place and makes no backup. The
+  /// result's ``ElevenLabsPickResult/backupURL`` names the backup, its
+  /// ``ElevenLabsPickResult/replacedVoiceId`` the voice the old file held
+  /// (delete it after writing CAST.md), and
+  /// ``ElevenLabsPickResult/updating(_:switchProvider:)`` points
+  /// `voices.elevenlabs` at `voxPath`.
+  ///
+  /// - Parameter voxPath: Relative to the CAST.md directory (an absolute path
+  ///   inside it is accepted), ending in `.vox`.
+  public func pick(
+    _ candidate: ElevenLabsVoiceCandidate, for member: CastMember, castDirectory: URL,
+    voxPath: String, voiceName: String
+  ) async throws -> ElevenLabsPickResult {
+    let location = try VoiceLocation.resolve(
+      requested: voxPath, for: member, castDirectory: castDirectory)
+    let slots = try await voiceSlots()
+    guard slots.free >= 1 else {
+      throw ElevenLabsVoiceError.noFreeSlot(character: member.character)
+    }
+    return try await Self.saveReplacing(
+      try candidate.voiceCandidate(),
+      using: designer(voiceName: voiceName, designModel: candidate.designModel), member: member,
+      location: location, voiceName: voiceName, description: candidate.promptSent)
+  }
+
   /// `DELETE /v1/voices/{id}`, freeing its slot.
   public func deleteVoice(id: String) async throws {
     try await designer(voiceName: nil, designModel: ElevenLabsVoices.defaultDesignModel)
@@ -212,6 +254,63 @@ public struct ElevenLabsVoiceService: Sendable {
       character: member.character, location: location, voiceId: newVoiceId,
       voiceName: voiceName,
       replacedVoiceId: oldVoiceId.flatMap { $0 == newVoiceId ? nil : $0 })
+  }
+
+  /// Saves `candidate` through `designer` into a new `.vox` at `location`.
+  /// After the save succeeds upstream, a file already at `location` becomes
+  /// `<path>.bak` (an older `.bak` is replaced). The new file is written to a
+  /// temporary name first, so a failed write changes nothing on disk.
+  package static func saveReplacing(
+    _ candidate: VoiceCandidate, using designer: any VoiceDesigner, member: CastMember,
+    location: VoiceLocation, voiceName: String, description: String,
+    fileManager: FileManager = .default
+  ) async throws -> ElevenLabsPickResult {
+    let provider = ElevenLabsVoices.providerID
+    let url = location.url
+    let existing = fileManager.fileExists(atPath: url.path)
+    // The voice the old file held, if echada designed it (recorded in the .vox).
+    let oldVoiceId =
+      existing
+      ? (try? VoiceAsset(contentsOf: url))?.extensionFields(forEngine: provider)?["voice_id"]
+        as? String
+      : nil
+    var asset = VoiceAsset(name: voiceName, description: member.voicePrompt ?? description)
+    try await designer.save(candidate, into: &asset)
+
+    let directory = url.deletingLastPathComponent()
+    try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+    let staged = directory.appending(path: ".echada-pick-\(UUID().uuidString).vox")
+    do {
+      try asset.write(to: staged)
+    } catch {
+      try? fileManager.removeItem(at: staged)
+      throw error
+    }
+    var backupURL: URL?
+    do {
+      if existing {
+        let backup = ElevenLabsPickResult.backupURL(for: url)
+        if fileManager.fileExists(atPath: backup.path) {
+          try fileManager.removeItem(at: backup)
+        }
+        try fileManager.moveItem(at: url, to: backup)
+        backupURL = backup
+      }
+      try fileManager.moveItem(at: staged, to: url)
+    } catch {
+      // Put the old file back if it was moved, and drop the staged copy.
+      if let backupURL, !fileManager.fileExists(atPath: url.path) {
+        try? fileManager.moveItem(at: backupURL, to: url)
+      }
+      try? fileManager.removeItem(at: staged)
+      throw error
+    }
+    let newVoiceId = asset.extensionFields(forEngine: provider)?["voice_id"] as? String
+    return ElevenLabsPickResult(
+      character: member.character, location: location, voiceId: newVoiceId,
+      voiceName: voiceName,
+      replacedVoiceId: oldVoiceId.flatMap { $0 == newVoiceId ? nil : $0 },
+      backupURL: backupURL)
   }
 
   // MARK: - Helpers
