@@ -51,37 +51,24 @@ protocol ElevenLabsSampleBackend: Sendable {
   func synthesize(_ request: SpeechRequest) async throws -> Data
 }
 
-/// The live backend: SwiftHablareOnce's `ElevenLabsPlugin` synthesizer, the same path
-/// `produciesta generate --provider elevenlabs` uses.
+/// The live backend: EchadaVoice's `ElevenLabsVoiceService` (SwiftHablareOnce's
+/// `ElevenLabsPlugin` synthesizer, the same path `produciesta generate --provider elevenlabs`
+/// uses), with the CLI's key sources.
 struct LiveElevenLabsSampleBackend: ElevenLabsSampleBackend {
-  private let plugin: ElevenLabsPlugin
+  private let service: ElevenLabsVoiceService
 
   init() async throws {
-    let context = PluginContext(keys: ChainedAPIKeyStore.default, registry: PluginRegistry.default)
-    self.plugin = try await ElevenLabsPlugin(context: context)
+    self.service = try await ElevenLabsVoiceService(
+      keys: ChainedAPIKeyStore.default, legacyKeychain: SystemLegacyKeychain())
   }
 
-  func estimateCredits(_ request: SpeechRequest) -> Int? {
-    plugin.synthesizer?.estimateCost(request).map { Int($0.quantity.rounded(.up)) }
-  }
+  func estimateCredits(_ request: SpeechRequest) -> Int? { service.estimateCredits(request) }
 
-  func remainingCredits() async -> Int? { await plugin.remainingCredits() }
+  func remainingCredits() async -> Int? { await service.remainingCredits() }
 
   func synthesize(_ request: SpeechRequest) async throws -> Data {
-    guard let synthesizer = plugin.synthesizer else {
-      throw HablareError.invalidRequest(detail: "ElevenLabs plugin has no synthesizer")
-    }
-    return try await synthesizer.synthesize(request).data
+    try await service.synthesize(request)
   }
-}
-
-/// A member's resolved ElevenLabs voice.
-struct ElevenLabsVoice: Equatable {
-  var voiceId: String
-  /// The `.vox` a designed voice lives in; `nil` for a stock voice.
-  var voxURL: URL?
-  /// The pointer as written in CAST.md, relative to the CAST.md directory.
-  var voxRelativePath: String?
 }
 
 /// The machine-readable result of `echada sample --provider elevenlabs`, for the
@@ -137,19 +124,11 @@ struct ElevenLabsSampleRunner {
     let castDir = castURL.deletingLastPathComponent()
     let voice = try Self.resolveVoice(for: member, castDirectory: castDir)
 
-    let builder = VoiceBuilder(
-      castDirectory: castDir,
+    let standard = try ElevenLabsSampleRequest.sampleLocation(
+      for: member, variant: variant, castDirectory: castDir,
       charactersDir: try PersonajeSettings.read(fileURL: projectURL).resolvedCharactersDir)
-    let voxalta = try builder.location(for: member)
-    let voiceDirectory = voxalta.url.deletingLastPathComponent()
-    let characterDirectory = voiceDirectory.deletingLastPathComponent()
-    let outputURL: URL
-    if let output {
-      outputURL = URL(fileURLWithPath: output)
-    } else {
-      outputURL = voiceDirectory.appending(
-        path: VoiceBuilder.elevenLabsSampleFileName(variant: variant))
-    }
+    let characterDirectory = standard.url.deletingLastPathComponent().deletingLastPathComponent()
+    let outputURL = output.map { URL(fileURLWithPath: $0) } ?? standard.url
     let relative = Self.relativePath(of: outputURL, from: castDir)
 
     if fromDesignPreview { return try exportPreview(voice, to: outputURL, relative: relative) }
@@ -157,13 +136,11 @@ struct ElevenLabsSampleRunner {
     let spoken =
       text ?? SampleCommand.sampleLine(characterDirectory: characterDirectory)
       ?? VoiceBuilder.defaultSampleLine
-    let tag = instruct ?? (variant == "neutral" ? nil : variant)
-    var settings = VoiceSettings()
-    settings[ElevenLabsModels.SettingKey.model] = .string(model)
-    let request = SpeechRequest(
-      text: spoken, voice: .catalog(pluginId: ElevenLabsProviderID.value, voiceId: voice.voiceId),
-      languageCode: member.language?.trimmingCharacters(in: .whitespaces).lowercased(),
-      instruct: tag, settings: settings)
+    let sample = ElevenLabsSampleRequest(
+      variant: variant, text: spoken, voice: voice, member: member, instruct: instruct,
+      model: model)
+    let tag = sample.instruct
+    let request = sample.speechRequest
 
     let backend = try await makeBackend()
     let estimate = backend.estimateCredits(request) ?? 0
@@ -195,17 +172,17 @@ struct ElevenLabsSampleRunner {
   private func exportPreview(
     _ voice: ElevenLabsVoice, to outputURL: URL, relative: String
   ) throws -> ElevenLabsSampleResult {
-    guard let voxURL = voice.voxURL else {
-      throw SampleElevenLabsError.notADesignedVoice(character: character, voiceId: voice.voiceId)
+    let preview: ElevenLabsDesignPreview
+    do {
+      preview = try voice.designPreview(character: character)
+    } catch ElevenLabsVoiceError.notADesignedVoice(let character, let voiceId) {
+      throw SampleElevenLabsError.notADesignedVoice(character: character, voiceId: voiceId)
+    } catch ElevenLabsVoiceError.noDesignPreview(let path) {
+      throw SampleElevenLabsError.noDesignPreview(path: path)
     }
-    let asset = try VoiceAsset(contentsOf: voxURL)
-    guard let wav = Self.designPreview(in: asset) else {
-      throw SampleElevenLabsError.noDesignPreview(path: voxURL.path)
-    }
-    let fields = asset.extensionFields(forEngine: ElevenLabsProviderID.value) ?? [:]
-    let spoken = (fields["sample_text"] as? String) ?? ""
-    let designModel = (fields["design_model"] as? String) ?? ""
-    try VoiceBuilder.writeM4AMono(wav: wav, to: outputURL)
+    let spoken = preview.sampleText
+    let designModel = preview.designModel
+    try VoiceBuilder.writeM4AMono(wav: preview.wav, to: outputURL)
     log("\(relative)  design preview, no credits used")
     return ElevenLabsSampleResult(
       variant: variant, model: designModel, voiceId: voice.voiceId, text: spoken,
@@ -214,50 +191,26 @@ struct ElevenLabsSampleRunner {
       fromDesignPreview: true, dryRun: false)
   }
 
-  /// The picked design preview `ElevenLabsDesigner.save` stored as the `.vox`'s ElevenLabs
-  /// sample audio.
-  static func designPreview(in asset: VoiceAsset) -> Data? {
-    let stored = asset.sources.first {
-      $0.engine == ElevenLabsProviderID.value && $0.kind == .referenceAudio && $0.path != nil
-    }
-    if let path = stored?.path, let data = asset.entryData(at: path) { return data }
-    if let path = asset.entryPaths.first(where: {
-      $0.hasPrefix("embeddings/\(ElevenLabsProviderID.value)/") && $0.hasSuffix("sample-audio.wav")
-    }) {
-      return asset.entryData(at: path)
-    }
-    return nil
-  }
-
   // MARK: - Voice resolution
 
   /// `voices.elevenlabs` is a `.vox` path (a designed voice), `elevenlabs://<id>`, or a bare id.
   static func resolveVoice(for member: CastMember, castDirectory: URL) throws -> ElevenLabsVoice {
-    guard let raw = member.voices[ElevenLabsProviderID.value]?.first else {
-      throw SampleElevenLabsError.noElevenLabsVoice(character: member.character)
-    }
-    let pointer = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !pointer.isEmpty else {
-      throw SampleElevenLabsError.noElevenLabsVoice(character: member.character)
-    }
-    if pointer.hasSuffix(".vox") {
-      let url =
-        pointer.hasPrefix("/")
-        ? URL(fileURLWithPath: pointer).standardizedFileURL
-        : castDirectory.appending(path: pointer).standardizedFileURL
-      guard FileManager.default.fileExists(atPath: url.path) else {
-        throw SampleElevenLabsError.voxMissing(character: member.character, path: pointer)
+    do {
+      return try ElevenLabsVoice.resolve(for: member, castDirectory: castDirectory)
+    } catch let error as ElevenLabsVoiceError {
+      switch error {
+      case .noElevenLabsVoice(let character):
+        throw SampleElevenLabsError.noElevenLabsVoice(character: character)
+      case .voxMissing(let character, let path):
+        throw SampleElevenLabsError.voxMissing(character: character, path: path)
+      case .voxHasNoVoiceId(let path):
+        throw SampleElevenLabsError.voxHasNoVoiceId(path: path)
+      case .emptyVoiceId:
+        throw SampleElevenLabsError.emptyVoiceId(character: member.character)
+      default:
+        throw error
       }
-      let asset = try VoiceAsset(contentsOf: url)
-      guard
-        let id = asset.extensionFields(forEngine: ElevenLabsProviderID.value)?["voice_id"]
-          as? String, !id.isEmpty
-      else { throw SampleElevenLabsError.voxHasNoVoiceId(path: pointer) }
-      return ElevenLabsVoice(voiceId: id, voxURL: url, voxRelativePath: pointer)
     }
-    let id = VoicesAssignRunner.normalize(pointer)
-    guard !id.isEmpty else { throw SampleElevenLabsError.emptyVoiceId(character: member.character) }
-    return ElevenLabsVoice(voiceId: id, voxURL: nil, voxRelativePath: nil)
   }
 
   static func relativePath(of url: URL, from base: URL) -> String {
