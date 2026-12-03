@@ -33,7 +33,7 @@ let package = Package(
       url: "https://github.com/intrusive-memory/SwiftProyecto.git", .upToNextMajor(from: "5.5.2")),
     // 0.2.0: role, manifest, canonicalName (EC-23, EC-24).
     .package(
-      url: "https://github.com/intrusive-memory/SwiftReparto.git", .upToNextMajor(from: "0.4.0")),
+      url: "https://github.com/intrusive-memory/SwiftReparto.git", .upToNextMajor(from: "0.5.0")),
     // 0.16.0: VoxAltaModelManager(allowsDownload:) and isModelOnDisk(_:in:).
     .package(
       url: "https://github.com/intrusive-memory/SwiftVoxAlta.git", .upToNextMajor(from: "0.16.0")),
