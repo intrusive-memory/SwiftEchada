@@ -88,6 +88,10 @@ let package = Package(
         .product(name: "MLXAudioTTS", package: "mlx-audio-swift"),
         .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
         .product(name: "VoxFormat", package: "vox-format"),
+        // The ElevenLabs voice workflow (UD40): design, pick, samples, slots and credits.
+        .product(name: "SwiftHablare", package: "SwiftHablare"),
+        .product(name: "SwiftHablareOnce", package: "SwiftHablareOnce"),
+        .product(name: "SwiftOnce", package: "SwiftOnce"),
       ],
       swiftSettings: [
         .enableUpcomingFeature("StrictConcurrency")
